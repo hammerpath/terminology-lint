@@ -192,3 +192,12 @@ test("a word avoided in favor of several terms is reported once, naming each of 
     [[{ term: first.term, meaning: first.meaning }, { term: second.term, meaning: second.meaning }]],
   );
 });
+
+test("an avoided word of one word is reported in the plural", () => {
+  const stem = randomWord();
+  const term = new TermBuilder().avoiding(`${stem}t`).build();
+
+  const uses = avoidedWordUsesIn(`${randomSentence()} ${stem}ts`, new TerminologyBuilder().withTerms(term).build());
+
+  assert.deepEqual(uses.map((use) => use.found), [`${stem}ts`]);
+});
