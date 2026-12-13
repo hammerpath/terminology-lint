@@ -40,6 +40,14 @@ export class Repo {
     return JSON.parse(readFileSync(join(this.root, "terminology-baseline.json"), "utf8"));
   }
 
+  file(path: string): string {
+    return readFileSync(join(this.root, path), "utf8");
+  }
+
+  terminology(): Record<string, unknown> {
+    return JSON.parse(this.file("terminology.json")) as Record<string, unknown>;
+  }
+
   withTerminology(json: unknown): this {
     return this.withFile("terminology.json", JSON.stringify(json));
   }
