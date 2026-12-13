@@ -7,9 +7,14 @@ export type AvoidedWordUse = { line: number; column: number; found: string; avoi
 type Place = { first: number; last: number };
 
 const clauseBreak = /[.,;:!?]/;
+const ignoreLine = "terminology-lint-ignore-line";
+const ignoreNextLine = "terminology-lint-ignore-next-line";
 
 export function avoidedWordUsesIn(text: string, terminology: Terminology): AvoidedWordUse[] {
-  return text.split("\n").flatMap((line, index) => {
+  const lines = text.split("\n");
+  return lines.flatMap((written, index) => {
+    if (written.includes(ignoreLine) || lines[index - 1]?.includes(ignoreNextLine)) return [];
+    const line = withoutNamesFixedElsewhere(withoutIgnore(written), terminology.fixedElsewhere);
     const words = wordsOf(line);
     const agreed = terminology.terms.flatMap((term) => placesOf(term.term, words, line));
     return terminology.terms.flatMap((term) =>
@@ -21,7 +26,7 @@ export function avoidedWordUsesIn(text: string, terminology: Terminology): Avoid
             return {
               line: index + 1,
               column: start + 1,
-              found: line.slice(start, words[last]?.end),
+              found: written.slice(start, words[last]?.end),
               avoided,
               preferred: term.term,
               meaning: term.meaning,
@@ -48,4 +53,20 @@ function placesOf(phrase: string, words: Word[], line: string): Place[] {
 function matches(word: Word, phraseWord: Word | undefined, isLast: boolean): boolean {
   if (!phraseWord) return false;
   return isLast ? formsOf(phraseWord.text).includes(word.text) : word.text === phraseWord.text;
+}
+
+function withoutIgnore(line: string): string {
+  const at = line.indexOf(ignoreNextLine);
+  return at === -1 ? line : line.slice(0, at);
+}
+
+function withoutNamesFixedElsewhere(line: string, names: string[]): string {
+  return names.reduce(
+    (blanked, name) => blanked.replace(new RegExp(`(?<![\\w$])${escaped(name)}(?![\\w$])`, "g"), (found) => ".".repeat(found.length)),
+    line,
+  );
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

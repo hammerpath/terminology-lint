@@ -121,3 +121,62 @@ test("an avoided word just before an agreed term that ends with it is a use of i
 
   assert.deepEqual(uses.map((use) => use.column), [1]);
 });
+
+test("a name another system fixes is not a use of the avoided phrase it holds", () => {
+  const term = new TermBuilder().build();
+  const fixed = caseStyles.PascalCase?.([...(term.avoid[0] ?? "").split(" "), randomWord()]) ?? "";
+
+  const uses = avoidedWordUsesIn(`${randomWord()}.${fixed} = 1;`, new TerminologyBuilder().withTerms(term).withNamesFixedElsewhere(fixed).build());
+
+  assert.deepEqual(uses, []);
+});
+
+test("a longer name that holds a name another system fixes is a use of the avoided phrase", () => {
+  const term = new TermBuilder().build();
+  const fixed = caseStyles.PascalCase?.([...(term.avoid[0] ?? "").split(" "), randomWord()]) ?? "";
+
+  const uses = avoidedWordUsesIn(`${randomWord()}${fixed} = 1;`, new TerminologyBuilder().withTerms(term).withNamesFixedElsewhere(fixed).build());
+
+  assert.equal(uses.length, 1);
+});
+
+test("a line that says to ignore it has no uses", () => {
+  const term = new TermBuilder().build();
+
+  const uses = avoidedWordUsesIn(`${term.avoid[0]} // terminology-lint-ignore-line ${randomSentence()}`, new TerminologyBuilder().withTerms(term).build());
+
+  assert.deepEqual(uses, []);
+});
+
+test("the line after one that says to ignore the next line has no uses", () => {
+  const term = new TermBuilder().build();
+
+  const uses = avoidedWordUsesIn(`// terminology-lint-ignore-next-line ${randomSentence()}\n${term.avoid[0]}`, new TerminologyBuilder().withTerms(term).build());
+
+  assert.deepEqual(uses, []);
+});
+
+test("the reason given after an ignore is not checked", () => {
+  const term = new TermBuilder().build();
+
+  const uses = avoidedWordUsesIn(`// terminology-lint-ignore-next-line ${term.avoid[0]}\n${randomSentence()}`, new TerminologyBuilder().withTerms(term).build());
+
+  assert.deepEqual(uses, []);
+});
+
+test("an ignore of the next line leaves the line after it checked", () => {
+  const term = new TermBuilder().build();
+
+  const uses = avoidedWordUsesIn(`// terminology-lint-ignore-next-line\n${randomSentence()}\n${term.avoid[0]}`, new TerminologyBuilder().withTerms(term).build());
+
+  assert.deepEqual(uses.map((use) => use.line), [3]);
+});
+
+test("a name that a name another system fixes starts is a use of the avoided phrase", () => {
+  const term = new TermBuilder().build();
+  const fixed = caseStyles.camelCase?.([...(term.avoid[0] ?? "").split(" "), randomWord()]) ?? "";
+
+  const uses = avoidedWordUsesIn(`${fixed}${caseStyles.PascalCase?.([randomWord()])} = 1;`, new TerminologyBuilder().withTerms(term).withNamesFixedElsewhere(fixed).build());
+
+  assert.equal(uses.length, 1);
+});
