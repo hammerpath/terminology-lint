@@ -21,7 +21,7 @@ type Prepared = {
   fixedElsewhere: RegExp;
 };
 
-const clauseBreak = /[.,;:!?]/;
+const clauseBreak = /[.,;:!?/\\]/;
 const ignoreLine = "terminology-lint-ignore-line";
 const ignoreNextLine = "terminology-lint-ignore-next-line";
 const singleWord = /^\p{L}+$/u;

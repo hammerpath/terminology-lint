@@ -81,7 +81,7 @@ for (const [form, forms] of Object.entries(pluralForms)) {
   });
 }
 
-for (const mark of [".", ",", ";", ":", "!", "?"]) {
+for (const mark of [".", ",", ";", ":", "!", "?", "/", "\\"]) {
   test(`the words of an avoided phrase on either side of a "${mark}" are not a use of it`, () => {
     const [first, second] = [randomWord(), randomWord()];
     const term = new TermBuilder().avoiding(`${first} ${second}`).build();

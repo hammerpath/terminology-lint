@@ -71,7 +71,7 @@ One word may be avoided in favor of several terms, when which term it stands in 
 - **Every case style.** Identifiers are split into words at case changes and separators, so an avoided phrase is found in camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and plain prose alike, whatever the letters' case.
 - **Comments, strings and docs.** Every file is read as text, so it works on any language: TypeScript, C#, Python, SQL, Markdown, YAML.
 - **Plurals.** The last word of an avoided phrase is found in the plural too: *order rows*, *categories*, *boxes*.
-- **Within a clause.** The words of a phrase separated by `.`, `,`, `;`, `:`, `!` or `?` are not a use of it.
+- **Within a clause.** The words of a phrase separated by `.`, `,`, `;`, `:`, `!`, `?`, or a `/` or `\` of a path, are not a use of it.
 - **Not inside an agreed term.** With "line" avoided elsewhere, "order line" is still fine, while a "line" next to it is reported.
 - **Spellings** of one word are found the same way as terms. A spelling written with a hyphen or another mark, such as `set-up`, is found only as written.
 
