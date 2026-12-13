@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import picomatch from "picomatch";
 import { type AvoidedWordUse, avoidedWordUsesIn } from "./avoidedWordUses.ts";
@@ -6,11 +6,15 @@ import { filesIn } from "./files.ts";
 import { type Terminology, terminologyFrom } from "./terminology.ts";
 
 export type FileUse = AvoidedWordUse & { path: string };
+export type Lowerable = { path: string; avoided: string; kept: number; found: number };
+export type CheckResult = { uses: FileUse[]; lowerable: Lowerable[] };
+type Baseline = Record<string, Record<string, number>>;
 
 export class NoTerminology extends Error {}
 
 export const terminologyFile = "terminology.json";
-const alwaysExcluded = [terminologyFile, "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock"];
+export const baselineFile = "terminology-baseline.json";
+const alwaysExcluded = [terminologyFile, baselineFile, "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock"];
 
 export function readTerminology(root: string): Terminology {
   const path = join(root, terminologyFile);
@@ -18,7 +22,50 @@ export function readTerminology(root: string): Terminology {
   return terminologyFrom(JSON.parse(readFileSync(path, "utf8")));
 }
 
-export function check(root: string): FileUse[] {
+export function check(root: string): CheckResult {
+  const uses = allUsesIn(root);
+  const baseline = readBaseline(root) ?? {};
+  const found = counted(uses);
+  return {
+    uses: uses.filter((use) => (found[use.path]?.[use.avoided] ?? 0) > (baseline[use.path]?.[use.avoided] ?? 0)),
+    lowerable: Object.entries(baseline).flatMap(([path, counts]) =>
+      Object.entries(counts).flatMap(([avoided, kept]) => {
+        const count = found[path]?.[avoided] ?? 0;
+        return count < kept ? [{ path, avoided, kept, found: count }] : [];
+      }),
+    ),
+  };
+}
+
+export class BaselineWouldGrow extends Error {}
+
+export function writeBaseline(root: string, { force }: { force: boolean }): void {
+  const before = readBaseline(root);
+  const after = counted(allUsesIn(root));
+  const grown = Object.entries(after).flatMap(([path, counts]) =>
+    Object.entries(counts).flatMap(([avoided, count]) => (count > (before?.[path]?.[avoided] ?? 0) ? [`${path}: "${avoided}" ${before?.[path]?.[avoided] ?? 0} → ${count}`] : [])),
+  );
+  if (before && !force && grown.length > 0) {
+    throw new BaselineWouldGrow(`The new baseline would keep more uses than the one before:\n${grown.join("\n")}\nFix them, or write it with --force.`);
+  }
+  writeFileSync(join(root, baselineFile), `${JSON.stringify(after, null, 2)}\n`);
+}
+
+function readBaseline(root: string): Baseline | undefined {
+  const path = join(root, baselineFile);
+  return existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as Baseline) : undefined;
+}
+
+function counted(uses: FileUse[]): Baseline {
+  const counts: Baseline = {};
+  for (const { path, avoided } of uses) {
+    const file = (counts[path] ??= {});
+    file[avoided] = (file[avoided] ?? 0) + 1;
+  }
+  return counts;
+}
+
+function allUsesIn(root: string): FileUse[] {
   const terminology = readTerminology(root);
   const included = terminology.include.length === 0 ? () => true : picomatch(terminology.include, { dot: true });
   const excluded = picomatch([...alwaysExcluded, ...terminology.exclude], { dot: true });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -30,6 +30,14 @@ export class Repo {
   withLink(path: string, target: string): this {
     symlinkSync(target, join(this.root, path));
     return this;
+  }
+
+  withBaseline(json: unknown): this {
+    return this.withFile("terminology-baseline.json", JSON.stringify(json));
+  }
+
+  baseline(): unknown {
+    return JSON.parse(readFileSync(join(this.root, "terminology-baseline.json"), "utf8"));
   }
 
   withTerminology(json: unknown): this {

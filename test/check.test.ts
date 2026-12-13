@@ -12,7 +12,7 @@ test("an avoided phrase in a file is reported with the file's path from the root
   const path = join(randomWord(), `${randomWord()}.ts`);
   const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(path, `${randomSentence()}\n${avoided}`);
 
-  const uses = check(repo.root);
+  const uses = check(repo.root).uses;
 
   assert.deepEqual(uses.map((use) => [use.path, use.line]), [[path, 2]]);
 });
@@ -26,7 +26,7 @@ test("a file git ignores is not checked", () => {
   const ignored = `${randomWord()}.ts`;
   const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(".gitignore", ignored).withFile(ignored, avoided);
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 test("a file git has not been told about yet is checked", () => {
@@ -34,7 +34,7 @@ test("a file git has not been told about yet is checked", () => {
   const path = `${randomWord()}.ts`;
   const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(path, avoided);
 
-  assert.deepEqual(check(repo.root).map((use) => use.path), [path]);
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
 });
 
 for (const folder of ["node_modules", ".git"]) {
@@ -42,7 +42,7 @@ for (const folder of ["node_modules", ".git"]) {
     const avoided = randomPhrase();
     const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(join(folder, `${randomWord()}.js`), avoided);
 
-    assert.deepEqual(check(repo.root), []);
+    assert.deepEqual(check(repo.root).uses, []);
   });
 }
 
@@ -54,7 +54,7 @@ test("only the files the terminology includes are checked", () => {
     .withFile(included, avoided)
     .withFile(join(randomWord(), `${randomWord()}.ts`), avoided);
 
-  assert.deepEqual(check(repo.root).map((use) => use.path), [included]);
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [included]);
 });
 
 test("a file the terminology excludes is not checked", () => {
@@ -64,7 +64,7 @@ test("a file the terminology excludes is not checked", () => {
     .withTerminology(terminologyAvoiding(avoided, { exclude: [`${excluded.split("/")[0]}/**`] }))
     .withFile(excluded, avoided);
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 for (const lockfile of ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", join(randomWord(), "package-lock.json")]) {
@@ -72,35 +72,35 @@ for (const lockfile of ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun
     const avoided = randomPhrase();
     const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(lockfile, avoided);
 
-    assert.deepEqual(check(repo.root), []);
+    assert.deepEqual(check(repo.root).uses, []);
   });
 }
 
 test("the terminology itself is not checked", () => {
   const repo = new Repo().withTerminology(terminologyAvoiding(randomPhrase()));
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 test("a binary file is not checked", () => {
   const avoided = randomPhrase();
   const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(`${randomWord()}.png`, Buffer.concat([Buffer.from([0]), Buffer.from(avoided)]));
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 test("a file git tracks that is gone from the disk is not checked", () => {
   const path = `${randomWord()}.ts`;
   const repo = new Repo().withGit().withTerminology(terminologyAvoiding(randomPhrase())).withFile(path, randomSentence()).staged(path).withoutFile(path);
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 test("a link to a folder is not checked as a file", () => {
   const folder = randomWord();
   const repo = new Repo().withGit().withTerminology(terminologyAvoiding(randomPhrase())).withFile(join(folder, `${randomWord()}.ts`), randomSentence()).withLink(randomWord(), folder);
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
 
 test("a wildcard the terminology includes reaches files in folders whose names start with a dot", () => {
@@ -108,12 +108,12 @@ test("a wildcard the terminology includes reaches files in folders whose names s
   const path = join(`.${randomWord()}`, `${randomWord()}.md`);
   const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { include: ["**/*.md"] })).withFile(path, avoided);
 
-  assert.deepEqual(check(repo.root).map((use) => use.path), [path]);
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
 });
 
 test("a wildcard the terminology excludes reaches files in folders whose names start with a dot", () => {
   const avoided = randomPhrase();
   const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { exclude: ["**/*.md"] })).withFile(join(`.${randomWord()}`, `${randomWord()}.md`), avoided);
 
-  assert.deepEqual(check(repo.root), []);
+  assert.deepEqual(check(repo.root).uses, []);
 });
