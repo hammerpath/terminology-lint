@@ -80,3 +80,44 @@ for (const [form, forms] of Object.entries(pluralForms)) {
     assert.deepEqual(uses.map((use) => use.found), [`${first} ${plural}`]);
   });
 }
+
+for (const mark of [".", ",", ";", ":", "!", "?"]) {
+  test(`the words of an avoided phrase on either side of a "${mark}" are not a use of it`, () => {
+    const [first, second] = [randomWord(), randomWord()];
+    const term = new TermBuilder().avoiding(`${first} ${second}`).build();
+
+    const uses = avoidedWordUsesIn(`${randomSentence()} ${first}${mark} ${second}`, new TerminologyBuilder().withTerms(term).build());
+
+    assert.deepEqual(uses, []);
+  });
+}
+
+test("an avoided word that is part of an agreed term is not a use of it", () => {
+  const avoided = randomWord();
+  const agreed = new TermBuilder().withTerm(`${randomWord()} ${avoided}`).build();
+  const avoiding = new TermBuilder().avoiding(avoided).build();
+
+  const uses = avoidedWordUsesIn(`${randomSentence()} ${agreed.term} ${randomSentence()}`, new TerminologyBuilder().withTerms(agreed, avoiding).build());
+
+  assert.deepEqual(uses, []);
+});
+
+test("an avoided word next to an agreed term, outside it, is a use of it", () => {
+  const avoided = randomWord();
+  const agreed = new TermBuilder().withTerm(`${randomWord()} ${avoided}`).build();
+  const avoiding = new TermBuilder().avoiding(avoided).build();
+
+  const uses = avoidedWordUsesIn(`${agreed.term} ${avoided}`, new TerminologyBuilder().withTerms(agreed, avoiding).build());
+
+  assert.deepEqual(uses.map((use) => use.column), [agreed.term.length + 2]);
+});
+
+test("an avoided word just before an agreed term that ends with it is a use of it", () => {
+  const avoided = randomWord();
+  const agreed = new TermBuilder().withTerm(`${randomWord()} ${avoided}`).build();
+  const avoiding = new TermBuilder().avoiding(avoided).build();
+
+  const uses = avoidedWordUsesIn(`${avoided} ${agreed.term}`, new TerminologyBuilder().withTerms(agreed, avoiding).build());
+
+  assert.deepEqual(uses.map((use) => use.column), [1]);
+});

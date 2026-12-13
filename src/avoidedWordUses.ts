@@ -1,33 +1,46 @@
-import type { Terminology } from "./terminology.ts";
 import { formsOf } from "./plurals.ts";
+import type { Terminology } from "./terminology.ts";
 import { type Word, wordsOf } from "./words.ts";
 
 export type AvoidedWordUse = { line: number; column: number; found: string; avoided: string; preferred: string; meaning: string };
 
+type Place = { first: number; last: number };
+
+const clauseBreak = /[.,;:!?]/;
+
 export function avoidedWordUsesIn(text: string, terminology: Terminology): AvoidedWordUse[] {
   return text.split("\n").flatMap((line, index) => {
     const words = wordsOf(line);
+    const agreed = terminology.terms.flatMap((term) => placesOf(term.term, words, line));
     return terminology.terms.flatMap((term) =>
       term.avoid.flatMap((avoided) =>
-        placesOf(wordsOf(avoided), words).map(({ start, end }) => ({
-          line: index + 1,
-          column: start + 1,
-          found: line.slice(start, end),
-          avoided,
-          preferred: term.term,
-          meaning: term.meaning,
-        })),
+        placesOf(avoided, words, line)
+          .filter((place) => !agreed.some((within) => within.first <= place.first && place.last <= within.last))
+          .map(({ first, last }) => {
+            const start = words[first]?.start ?? 0;
+            return {
+              line: index + 1,
+              column: start + 1,
+              found: line.slice(start, words[last]?.end),
+              avoided,
+              preferred: term.term,
+              meaning: term.meaning,
+            };
+          }),
       ),
     );
   });
 }
 
-function placesOf(phrase: Word[], words: Word[]): { start: number; end: number }[] {
+function placesOf(phrase: string, words: Word[], line: string): Place[] {
+  const phraseWords = wordsOf(phrase);
   return words.flatMap((_, first) => {
-    const matched = words.slice(first, first + phrase.length);
-    const last = matched.at(-1);
-    return last && matched.length === phrase.length && matched.every((word, index) => matches(word, phrase[index], index === phrase.length - 1))
-      ? [{ start: words[first]?.start ?? 0, end: last.end }]
+    const last = first + phraseWords.length - 1;
+    const matched = words.slice(first, last + 1);
+    return matched.length === phraseWords.length &&
+      matched.every((word, index) => matches(word, phraseWords[index], index === phraseWords.length - 1)) &&
+      matched.every((word, index) => index === 0 || !clauseBreak.test(line.slice(matched[index - 1]?.end, word.start)))
+      ? [{ first, last }]
       : [];
   });
 }
