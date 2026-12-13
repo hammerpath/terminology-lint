@@ -1,0 +1,119 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { check, NoTerminology } from "../src/check.ts";
+import { Repo } from "./support/repo.ts";
+import { randomPhrase, randomSentence, randomWord } from "./support/random.ts";
+
+const terminologyAvoiding = (avoided: string, more: object = {}): object => ({ terms: [{ term: randomPhrase(), meaning: randomSentence(), avoid: [avoided] }], ...more });
+
+test("an avoided phrase in a file is reported with the file's path from the root", () => {
+  const avoided = randomPhrase();
+  const path = join(randomWord(), `${randomWord()}.ts`);
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(path, `${randomSentence()}\n${avoided}`);
+
+  const uses = check(repo.root);
+
+  assert.deepEqual(uses.map((use) => [use.path, use.line]), [[path, 2]]);
+});
+
+test("a repo without a terminology is refused", () => {
+  assert.throws(() => check(new Repo().root), NoTerminology);
+});
+
+test("a file git ignores is not checked", () => {
+  const avoided = randomPhrase();
+  const ignored = `${randomWord()}.ts`;
+  const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(".gitignore", ignored).withFile(ignored, avoided);
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+test("a file git has not been told about yet is checked", () => {
+  const avoided = randomPhrase();
+  const path = `${randomWord()}.ts`;
+  const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).map((use) => use.path), [path]);
+});
+
+for (const folder of ["node_modules", ".git"]) {
+  test(`a file in ${folder} is not checked outside a git repo`, () => {
+    const avoided = randomPhrase();
+    const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(join(folder, `${randomWord()}.js`), avoided);
+
+    assert.deepEqual(check(repo.root), []);
+  });
+}
+
+test("only the files the terminology includes are checked", () => {
+  const avoided = randomPhrase();
+  const included = join(randomWord(), `${randomWord()}.ts`);
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { include: [`${included.split("/")[0]}/**`] }))
+    .withFile(included, avoided)
+    .withFile(join(randomWord(), `${randomWord()}.ts`), avoided);
+
+  assert.deepEqual(check(repo.root).map((use) => use.path), [included]);
+});
+
+test("a file the terminology excludes is not checked", () => {
+  const avoided = randomPhrase();
+  const excluded = join(randomWord(), `${randomWord()}.ts`);
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { exclude: [`${excluded.split("/")[0]}/**`] }))
+    .withFile(excluded, avoided);
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+for (const lockfile of ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", join(randomWord(), "package-lock.json")]) {
+  test(`the lockfile ${lockfile} is not checked`, () => {
+    const avoided = randomPhrase();
+    const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(lockfile, avoided);
+
+    assert.deepEqual(check(repo.root), []);
+  });
+}
+
+test("the terminology itself is not checked", () => {
+  const repo = new Repo().withTerminology(terminologyAvoiding(randomPhrase()));
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+test("a binary file is not checked", () => {
+  const avoided = randomPhrase();
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(`${randomWord()}.png`, Buffer.concat([Buffer.from([0]), Buffer.from(avoided)]));
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+test("a file git tracks that is gone from the disk is not checked", () => {
+  const path = `${randomWord()}.ts`;
+  const repo = new Repo().withGit().withTerminology(terminologyAvoiding(randomPhrase())).withFile(path, randomSentence()).staged(path).withoutFile(path);
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+test("a link to a folder is not checked as a file", () => {
+  const folder = randomWord();
+  const repo = new Repo().withGit().withTerminology(terminologyAvoiding(randomPhrase())).withFile(join(folder, `${randomWord()}.ts`), randomSentence()).withLink(randomWord(), folder);
+
+  assert.deepEqual(check(repo.root), []);
+});
+
+test("a wildcard the terminology includes reaches files in folders whose names start with a dot", () => {
+  const avoided = randomPhrase();
+  const path = join(`.${randomWord()}`, `${randomWord()}.md`);
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { include: ["**/*.md"] })).withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).map((use) => use.path), [path]);
+});
+
+test("a wildcard the terminology excludes reaches files in folders whose names start with a dot", () => {
+  const avoided = randomPhrase();
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { exclude: ["**/*.md"] })).withFile(join(`.${randomWord()}`, `${randomWord()}.md`), avoided);
+
+  assert.deepEqual(check(repo.root), []);
+});
