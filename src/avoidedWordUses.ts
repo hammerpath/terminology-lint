@@ -1,4 +1,5 @@
 import type { Terminology } from "./terminology.ts";
+import { formsOf } from "./plurals.ts";
 import { type Word, wordsOf } from "./words.ts";
 
 export type AvoidedWordUse = { line: number; column: number; found: string; avoided: string; preferred: string; meaning: string };
@@ -25,8 +26,13 @@ function placesOf(phrase: Word[], words: Word[]): { start: number; end: number }
   return words.flatMap((_, first) => {
     const matched = words.slice(first, first + phrase.length);
     const last = matched.at(-1);
-    return last && matched.length === phrase.length && matched.every((word, index) => word.text === phrase[index]?.text)
+    return last && matched.length === phrase.length && matched.every((word, index) => matches(word, phrase[index], index === phrase.length - 1))
       ? [{ start: words[first]?.start ?? 0, end: last.end }]
       : [];
   });
+}
+
+function matches(word: Word, phraseWord: Word | undefined, isLast: boolean): boolean {
+  if (!phraseWord) return false;
+  return isLast ? formsOf(phraseWord.text).includes(word.text) : word.text === phraseWord.text;
 }

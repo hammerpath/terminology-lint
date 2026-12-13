@@ -57,3 +57,26 @@ test("an acronym ahead of an avoided phrase stays a word of its own", () => {
 
   assert.deepEqual(uses.map((use) => use.found), [pascal]);
 });
+
+const pluralForms: Record<string, (stem: string) => { singular: string; plural: string }> = {
+  "-s": (stem) => ({ singular: `${stem}t`, plural: `${stem}ts` }),
+  "-y to -ies": (stem) => ({ singular: `${stem}ty`, plural: `${stem}ties` }),
+  "-es after -ch": (stem) => ({ singular: `${stem}ch`, plural: `${stem}ches` }),
+  "-es after -x": (stem) => ({ singular: `${stem}x`, plural: `${stem}xes` }),
+  "-es after -s": (stem) => ({ singular: `${stem}s`, plural: `${stem}ses` }),
+  "-es after -z": (stem) => ({ singular: `${stem}z`, plural: `${stem}zes` }),
+  "-es after -sh": (stem) => ({ singular: `${stem}sh`, plural: `${stem}shes` }),
+  "-s after a vowel and -y": (stem) => ({ singular: `${stem}ay`, plural: `${stem}ays` }),
+};
+
+for (const [form, forms] of Object.entries(pluralForms)) {
+  test(`an avoided phrase whose last word is in the plural (${form}) is reported`, () => {
+    const { singular, plural } = forms(randomWord());
+    const first = randomWord();
+    const term = new TermBuilder().avoiding(`${first} ${singular}`).build();
+
+    const uses = avoidedWordUsesIn(`${randomSentence()} ${first} ${plural}`, new TerminologyBuilder().withTerms(term).build());
+
+    assert.deepEqual(uses.map((use) => use.found), [`${first} ${plural}`]);
+  });
+}
