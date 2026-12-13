@@ -1,0 +1,38 @@
+{
+  "$schema": "./terminology.schema.json",
+  "terms": [
+    {
+      "term": "avoided word",
+      "meaning": "A word or phrase a term lists under \"avoid\": one that must not stand in for the term.",
+      "avoid": [
+        "banned word",
+        "forbidden word",
+        "blocked word",
+        "bad word"
+      ]
+    },
+    {
+      "term": "baseline",
+      "meaning": "The uses of avoided words a repo already held when it began to check, counted per file and avoided word. Its counts may only go down.",
+      "avoid": [
+        "allowlist",
+        "whitelist",
+        "suppression file"
+      ]
+    },
+    {
+      "term": "use",
+      "meaning": "One place in a file where an avoided word or avoided spelling is written.",
+      "avoid": [
+        "violation",
+        "offense"
+      ]
+    }
+  ],
+  "spellings": {
+    "behaviour": "behavior",
+    "colour": "color",
+    "normalise": "normalize",
+    "recognise": "recognize"
+  }
+}

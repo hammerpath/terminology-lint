@@ -14,7 +14,7 @@ export class NoTerminology extends Error {}
 
 export const terminologyFile = "terminology.json";
 export const baselineFile = "terminology-baseline.json";
-const alwaysExcluded = [terminologyFile, baselineFile, "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock"];
+const alwaysExcluded = [terminologyFile, baselineFile, "**/node_modules/**", "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/bun.lock"];
 
 export function readTerminology(root: string): Terminology {
   const path = join(root, terminologyFile);

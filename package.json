@@ -29,7 +29,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test 'test/**/*.test.ts'",
     "lint-terminology": "tsx src/cli.ts check",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run lint-terminology && npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
@@ -39,5 +39,20 @@
   },
   "dependencies": {
     "picomatch": "^4.0.7"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hammerpath/terminology-lint.git"
+  },
+  "homepage": "https://github.com/hammerpath/terminology-lint#readme",
+  "bugs": {
+    "url": "https://github.com/hammerpath/terminology-lint/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./terminology.schema.json": "./terminology.schema.json"
   }
 }

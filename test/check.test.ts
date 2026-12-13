@@ -117,3 +117,10 @@ test("a wildcard the terminology excludes reaches files in folders whose names s
 
   assert.deepEqual(check(repo.root).uses, []);
 });
+
+test("a file in node_modules is not checked in a git repo that does not ignore it", () => {
+  const avoided = randomPhrase();
+  const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(join(randomWord(), "node_modules", `${randomWord()}.js`), avoided);
+
+  assert.deepEqual(check(repo.root).uses, []);
+});

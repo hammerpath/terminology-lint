@@ -1,0 +1,117 @@
+# terminology-lint
+
+Lints a codebase for the words its terminology says not to use. Agree once that it is an **order line**, never an *order row*, and every `orderRow`, `OrderRows`, `order_row`, `ORDER_ROW`, `order-row`, "order row" in a comment and "Order rows" in a string or a doc is reported, with the word to use instead and what it means.
+
+```
+src/orders/OrderRow.ts:12:14  "OrderRow" → use "order line": One product and its quantity on an order.
+docs/returns.md:40:7  "order rows" → use "order line": One product and its quantity on an order.
+
+2 uses of avoided words.
+```
+
+The terminology lives in `terminology.json` at the root of the repo, as data the lint runs on rather than a document that drifts from the code.
+
+## Set up
+
+```sh
+npm install --save-dev terminology-lint
+npx terminology-lint init
+```
+
+`init` creates `terminology.json` and adds a script to `package.json`:
+
+```json
+"scripts": {
+  "lint-terminology": "terminology-lint check"
+}
+```
+
+Chain it into the lint the repo already runs, so it fails the same way every other lint does:
+
+```json
+"lint": "eslint . && npm run lint-terminology"
+```
+
+A repo without `package.json` runs it with `npx terminology-lint check`, in CI and in its pre-commit hook.
+
+## terminology.json
+
+```json
+{
+  "$schema": "https://unpkg.com/terminology-lint/terminology.schema.json",
+  "terms": [
+    {
+      "term": "order line",
+      "meaning": "One product and its quantity on an order.",
+      "avoid": ["order row", "line item"],
+      "confusedWith": ["delivery line"]
+    }
+  ],
+  "spellings": { "catalogue": "catalog", "set-up": "setup" },
+  "fixedElsewhere": ["OrderRowId"],
+  "include": ["src/**", "docs/**", "README.md"],
+  "exclude": ["**/migrations/**", "**/generated/**"]
+}
+```
+
+| Part | What it is |
+|---|---|
+| `terms` | The agreed terms. Each has the `term`, its `meaning`, the words to `avoid` in its place, and the words it is `confusedWith`: right in another sense, so shown to readers but never reported. |
+| `spellings` | Spellings to avoid, each with the spelling to write instead. |
+| `fixedElsewhere` | Exact names another system fixes, such as an external API's field. Never reported. |
+| `include` | Glob patterns of the files to check. Every file git does not ignore when left out. |
+| `exclude` | Glob patterns of files not to check, such as generated code or migrations. |
+
+The `$schema` gives an editor completion and validation. `check` refuses a terminology that contradicts itself: a term twice, a term that another term avoids, or one word avoided in favor of two terms.
+
+## What is reported
+
+- **Every case style.** Identifiers are split into words at case changes and separators, so an avoided phrase is found in camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and plain prose alike, whatever the letters' case.
+- **Comments, strings and docs.** Every file is read as text, so it works on any language: TypeScript, C#, Python, SQL, Markdown, YAML.
+- **Plurals.** The last word of an avoided phrase is found in the plural too: *order rows*, *categories*, *boxes*.
+- **Within a clause.** The words of a phrase separated by `.`, `,`, `;`, `:`, `!` or `?` are not a use of it.
+- **Not inside an agreed term.** With "line" avoided elsewhere, "order line" is still fine, while a "line" next to it is reported.
+- **Spellings** of one word are found the same way as terms. A spelling written with a hyphen or another mark, such as `set-up`, is found only as written.
+
+Not checked: files git ignores (outside a git repo, `node_modules` and `.git`), lockfiles, binary files, `terminology.json` and the baseline.
+
+## Ignoring a line
+
+```ts
+// terminology-lint-ignore-next-line The payment provider calls it an order row.
+const row = provider.orderRow;
+
+const legacy = table.order_row; // terminology-lint-ignore-line Column renamed in the next migration.
+```
+
+Everything after `terminology-lint-ignore-next-line` on its line is not checked either, so the reason may name the avoided word. A name another system fixes everywhere belongs in `fixedElsewhere` instead.
+
+## Adopting it in an existing repo
+
+```sh
+npx terminology-lint baseline
+```
+
+This writes `terminology-baseline.json` with the uses the repo holds now, counted per file and avoided word. `check` then reports a file's uses of a word only when the file holds more than the baseline keeps, so only new uses fail. When a file holds fewer, `check` fails too and asks for the baseline to be lowered, so it only ever shrinks. `baseline` refuses to keep more uses than the baseline before; `baseline --force` writes it anyway.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `terminology-lint check` | Reports every use of an avoided word or spelling. Exits 1 when there is one, 2 when the terminology cannot be read. |
+| `terminology-lint baseline [--force]` | Writes `terminology-baseline.json`. |
+| `terminology-lint list` | Shows every term with its meaning, the words it avoids and what it is confused with. |
+| `terminology-lint add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...` | Adds a term in alphabetical order, or gives one the terminology has a new meaning and more words to avoid. |
+| `terminology-lint init` | Creates `terminology.json`, and adds the `lint-terminology` script to `package.json`. |
+
+## From code
+
+```ts
+import { check, avoidedWordUsesIn, terminologyFrom } from "terminology-lint";
+
+const { uses, lowerable } = check(process.cwd());
+```
+
+## License
+
+MIT
