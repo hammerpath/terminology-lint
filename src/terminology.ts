@@ -1,3 +1,5 @@
+import { wordsOf } from "./words.ts";
+
 export type Term = {
   term: string;
   meaning: string;
@@ -12,3 +14,79 @@ export type Terminology = {
   include: string[];
   exclude: string[];
 };
+
+export class InvalidTerminology extends Error {}
+
+const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude"]);
+const termParts = new Set(["term", "meaning", "avoid", "confusedWith"]);
+
+export function terminologyFrom(json: unknown): Terminology {
+  const object = objectFrom(json, "The terminology");
+  onlyKnownParts(object, terminologyParts, "The terminology");
+  if (!Array.isArray(object.terms)) throw new InvalidTerminology('The terminology has no "terms" list.');
+  const terminology = {
+    terms: object.terms.map(termFrom),
+    spellings: spellingsFrom(object.spellings),
+    fixedElsewhere: textsFrom(object.fixedElsewhere, '"fixedElsewhere"'),
+    include: textsFrom(object.include, '"include"'),
+    exclude: textsFrom(object.exclude, '"exclude"'),
+  };
+  agreesWithItself(terminology.terms);
+  return terminology;
+}
+
+export function sameWords(first: string, second: string): boolean {
+  return normalized(first) === normalized(second);
+}
+
+function normalized(phrase: string): string {
+  return wordsOf(phrase)
+    .map((word) => word.text)
+    .join(" ");
+}
+
+function termFrom(json: unknown, index: number): Term {
+  const object = objectFrom(json, `Term ${index + 1}`);
+  onlyKnownParts(object, termParts, `Term ${index + 1}`);
+  const { term, meaning } = object;
+  if (typeof term !== "string" || normalized(term) === "") throw new InvalidTerminology(`Term ${index + 1} has no "term".`);
+  if (typeof meaning !== "string") throw new InvalidTerminology(`"${term}" has no "meaning".`);
+  return { term, meaning, avoid: textsFrom(object.avoid, `"${term}"'s "avoid"`), confusedWith: textsFrom(object.confusedWith, `"${term}"'s "confusedWith"`) };
+}
+
+function agreesWithItself(terms: Term[]): void {
+  terms.forEach((term, index) => {
+    const twice = terms.slice(index + 1).find((other) => sameWords(other.term, term.term));
+    if (twice) throw new InvalidTerminology(`"${term.term}" is a term twice.`);
+    for (const avoided of term.avoid) {
+      const agreed = terms.find((other) => sameWords(other.term, avoided));
+      if (agreed) throw new InvalidTerminology(`"${term.term}" avoids "${avoided}", which is a term of its own.`);
+      const other = terms.slice(index + 1).find((later) => later.avoid.some((word) => sameWords(word, avoided)));
+      if (other) throw new InvalidTerminology(`"${avoided}" is avoided in favor of both "${term.term}" and "${other.term}".`);
+    }
+  });
+}
+
+function objectFrom(json: unknown, what: string): Record<string, unknown> {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) throw new InvalidTerminology(`${what} is not an object.`);
+  return json as Record<string, unknown>;
+}
+
+function onlyKnownParts(object: Record<string, unknown>, known: Set<string>, what: string): void {
+  const unknown = Object.keys(object).find((key) => !known.has(key));
+  if (unknown !== undefined) throw new InvalidTerminology(`${what} has "${unknown}", which is not one of ${[...known].join(", ")}.`);
+}
+
+function textsFrom(json: unknown, what: string): string[] {
+  if (json === undefined) return [];
+  if (!Array.isArray(json) || !json.every((item) => typeof item === "string")) throw new InvalidTerminology(`${what} is not a list of text.`);
+  return json;
+}
+
+function spellingsFrom(json: unknown): Record<string, string> {
+  if (json === undefined) return {};
+  const object = objectFrom(json, '"spellings"');
+  const notText = Object.entries(object).find(([, preferred]) => typeof preferred !== "string");
+  if (notText) throw new InvalidTerminology(`The spelling to write instead of "${notText[0]}" is not text.`);
+  return object as Record<string, string>;
+}
