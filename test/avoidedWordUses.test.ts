@@ -14,7 +14,7 @@ test("an avoided phrase in prose is reported with its place and the term to use 
 
   const uses = avoidedWordUsesIn(text, new TerminologyBuilder().withTerms(term).build());
 
-  assert.deepEqual(uses, [{ line: 2, column: before.length + 2, found: avoided, avoided, preferred: term.term, meaning: term.meaning }]);
+  assert.deepEqual(uses, [{ kind: "term", line: 2, column: before.length + 2, found: avoided, avoided, preferred: term.term, meaning: term.meaning }]);
 });
 
 test("an avoided phrase is reported whatever its letters' case", () => {

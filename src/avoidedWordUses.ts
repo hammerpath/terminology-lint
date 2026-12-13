@@ -2,13 +2,18 @@ import { formsOf } from "./plurals.ts";
 import type { Terminology } from "./terminology.ts";
 import { type Word, wordsOf } from "./words.ts";
 
-export type AvoidedWordUse = { line: number; column: number; found: string; avoided: string; preferred: string; meaning: string };
+type Place = { line: number; column: number; found: string };
 
-type Place = { first: number; last: number };
+export type AvoidedWordUse = Place &
+  ({ kind: "term"; avoided: string; preferred: string; meaning: string } | { kind: "spelling"; avoided: string; preferred: string });
+
+type Span = { start: number; end: number };
+type WordSpan = { first: number; last: number };
 
 const clauseBreak = /[.,;:!?]/;
 const ignoreLine = "terminology-lint-ignore-line";
 const ignoreNextLine = "terminology-lint-ignore-next-line";
+const singleWord = /^\p{L}+$/u;
 
 export function avoidedWordUsesIn(text: string, terminology: Terminology): AvoidedWordUse[] {
   const lines = text.split("\n");
@@ -16,28 +21,29 @@ export function avoidedWordUsesIn(text: string, terminology: Terminology): Avoid
     if (written.includes(ignoreLine) || lines[index - 1]?.includes(ignoreNextLine)) return [];
     const line = withoutNamesFixedElsewhere(withoutIgnore(written), terminology.fixedElsewhere);
     const words = wordsOf(line);
-    const agreed = terminology.terms.flatMap((term) => placesOf(term.term, words, line));
-    return terminology.terms.flatMap((term) =>
+    const placeOf = ({ start, end }: Span): Place => ({ line: index + 1, column: start + 1, found: written.slice(start, end) });
+    const agreed = terminology.terms.flatMap((term) => wordSpansOf(term.term, words, line));
+    const termUses = terminology.terms.flatMap((term) =>
       term.avoid.flatMap((avoided) =>
-        placesOf(avoided, words, line)
-          .filter((place) => !agreed.some((within) => within.first <= place.first && place.last <= within.last))
-          .map(({ first, last }) => {
-            const start = words[first]?.start ?? 0;
-            return {
-              line: index + 1,
-              column: start + 1,
-              found: written.slice(start, words[last]?.end),
-              avoided,
-              preferred: term.term,
-              meaning: term.meaning,
-            };
-          }),
+        wordSpansOf(avoided, words, line)
+          .filter((span) => !agreed.some((within) => within.first <= span.first && span.last <= within.last))
+          .map((span) => ({ kind: "term" as const, ...placeOf(spanOf(span, words)), avoided, preferred: term.term, meaning: term.meaning })),
       ),
     );
+    const spellingUses = Object.entries(terminology.spellings).flatMap(([avoided, preferred]) =>
+      (singleWord.test(avoided) ? wordSpansOf(avoided, words, line).map((span) => spanOf(span, words)) : literalSpansOf(avoided, line)).map(
+        (span) => ({ kind: "spelling" as const, ...placeOf(span), avoided, preferred }),
+      ),
+    );
+    return [...termUses, ...spellingUses];
   });
 }
 
-function placesOf(phrase: string, words: Word[], line: string): Place[] {
+function spanOf({ first, last }: WordSpan, words: Word[]): Span {
+  return { start: words[first]?.start ?? 0, end: words[last]?.end ?? 0 };
+}
+
+function wordSpansOf(phrase: string, words: Word[], line: string): WordSpan[] {
   const phraseWords = wordsOf(phrase);
   return words.flatMap((_, first) => {
     const last = first + phraseWords.length - 1;
@@ -48,6 +54,13 @@ function placesOf(phrase: string, words: Word[], line: string): Place[] {
       ? [{ first, last }]
       : [];
   });
+}
+
+function literalSpansOf(text: string, line: string): Span[] {
+  return [...line.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${escaped(text)}(?![\\p{L}\\p{N}])`, "giu"))].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
 }
 
 function matches(word: Word, phraseWord: Word | undefined, isLast: boolean): boolean {
