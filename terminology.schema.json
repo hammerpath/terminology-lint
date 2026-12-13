@@ -5,27 +5,47 @@
   "description": "The words a codebase uses, what they mean, and the words terminology-lint reports in their place.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["terms"],
+  "required": [
+    "terms"
+  ],
   "properties": {
-    "$schema": { "type": "string" },
+    "$schema": {
+      "type": "string"
+    },
     "terms": {
       "type": "array",
       "description": "The agreed terms. An avoided word inside an agreed term is not reported.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["term", "meaning"],
+        "required": [
+          "term",
+          "meaning"
+        ],
         "properties": {
-          "term": { "type": "string", "minLength": 1, "description": "The word or phrase to use, written as in prose: \"order line\"." },
-          "meaning": { "type": "string", "description": "What the term means here. Shown with every reported use." },
+          "term": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The word or phrase to use, written as in prose: \"order line\"."
+          },
+          "meaning": {
+            "type": "string",
+            "description": "What the term means here. Shown with every reported use."
+          },
           "avoid": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 },
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
             "description": "Words and phrases that must not stand in for the term. Reported in identifiers in any case style, comments, strings and docs, singular or plural."
           },
           "confusedWith": {
             "type": "array",
-            "items": { "type": "string", "minLength": 1 },
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
             "description": "Words that are right in other senses but easy to mistake for this term. Shown to readers, never reported."
           }
         }
@@ -33,22 +53,40 @@
     },
     "spellings": {
       "type": "object",
-      "additionalProperties": { "type": "string" },
+      "additionalProperties": {
+        "type": "string"
+      },
       "description": "Spellings to avoid, each with the spelling to write instead: { \"catalogue\": \"catalog\" }."
     },
     "fixedElsewhere": {
-      "type": "array",
-      "items": { "type": "string" },
-      "description": "Exact names another system fixes, such as an external API's field. Never reported."
+      "description": "Exact names another system fixes, such as an external API's field. Never reported. Either a list of names, or each name with the reason it is fixed.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      ]
     },
     "include": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Glob patterns of the files to check. Every file git does not ignore when left out."
     },
     "exclude": {
       "type": "array",
-      "items": { "type": "string" },
+      "items": {
+        "type": "string"
+      },
       "description": "Glob patterns of files not to check, such as generated code or migrations."
     }
   }

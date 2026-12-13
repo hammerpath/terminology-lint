@@ -27,7 +27,7 @@ export function terminologyFrom(json: unknown): Terminology {
   const terminology = {
     terms: object.terms.map(termFrom),
     spellings: spellingsFrom(object.spellings),
-    fixedElsewhere: textsFrom(object.fixedElsewhere, '"fixedElsewhere"'),
+    fixedElsewhere: namesFixedElsewhereFrom(object.fixedElsewhere),
     include: textsFrom(object.include, '"include"'),
     exclude: textsFrom(object.exclude, '"exclude"'),
   };
@@ -61,8 +61,6 @@ function agreesWithItself(terms: Term[]): void {
     for (const avoided of term.avoid) {
       const agreed = terms.find((other) => sameWords(other.term, avoided));
       if (agreed) throw new InvalidTerminology(`"${term.term}" avoids "${avoided}", which is a term of its own.`);
-      const other = terms.slice(index + 1).find((later) => later.avoid.some((word) => sameWords(word, avoided)));
-      if (other) throw new InvalidTerminology(`"${avoided}" is avoided in favor of both "${term.term}" and "${other.term}".`);
     }
   });
 }
@@ -89,4 +87,12 @@ function spellingsFrom(json: unknown): Record<string, string> {
   const notText = Object.entries(object).find(([, preferred]) => typeof preferred !== "string");
   if (notText) throw new InvalidTerminology(`The spelling to write instead of "${notText[0]}" is not text.`);
   return object as Record<string, string>;
+}
+
+function namesFixedElsewhereFrom(json: unknown): string[] {
+  if (Array.isArray(json) || json === undefined) return textsFrom(json, '"fixedElsewhere"');
+  const reasons = objectFrom(json, '"fixedElsewhere"');
+  const notText = Object.entries(reasons).find(([, reason]) => typeof reason !== "string");
+  if (notText) throw new InvalidTerminology(`The reason "${notText[0]}" is fixed elsewhere is not text.`);
+  return Object.keys(reasons);
 }

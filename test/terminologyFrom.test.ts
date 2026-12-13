@@ -35,6 +35,7 @@ const invalid: Record<string, () => unknown> = {
   "has an avoided word that is not text": () => ({ terms: [{ ...term(), avoid: [1] }] }),
   "has a spelling whose preferred spelling is not text": () => ({ terms: [], spellings: { [randomWord()]: 1 } }),
   "has a part it does not know": () => ({ terms: [], [randomWord()]: [] }),
+  "has a reason a name is fixed elsewhere that is not text": () => ({ terms: [], fixedElsewhere: { [randomWord()]: 1 } }),
   "has a term with a part it does not know": () => ({ terms: [{ ...term(), [randomWord()]: [] }] }),
   "has the same term twice": () => {
     const twice = term();
@@ -44,10 +45,6 @@ const invalid: Record<string, () => unknown> = {
     const agreed = term();
     return { terms: [agreed, { ...term(), avoid: [agreed.term.toUpperCase()] }] };
   },
-  "avoids a word in favor of two terms": () => {
-    const avoided = randomPhrase();
-    return { terms: [{ ...term(), avoid: [avoided] }, { ...term(), avoid: [avoided] }] };
-  },
 };
 
 for (const [problem, json] of Object.entries(invalid)) {
@@ -55,3 +52,18 @@ for (const [problem, json] of Object.entries(invalid)) {
     assert.throws(() => terminologyFrom(json()), InvalidTerminology);
   });
 }
+
+test("a terminology may avoid one word in favor of several terms", () => {
+  const avoided = randomPhrase();
+  const json = { terms: [{ ...term(), avoid: [avoided] }, { ...term(), avoid: [avoided] }] };
+
+  assert.equal(terminologyFrom(json).terms.length, 2);
+});
+
+test("a terminology may give the reason each name is fixed elsewhere", () => {
+  const [name, reason] = [randomWord(), randomSentence()];
+
+  const terminology = terminologyFrom({ terms: [], fixedElsewhere: { [name]: reason } });
+
+  assert.deepEqual(terminology.fixedElsewhere, [name]);
+});

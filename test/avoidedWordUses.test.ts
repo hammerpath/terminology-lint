@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { avoidedWordUsesIn } from "../src/avoidedWordUses.ts";
 import { TermBuilder } from "./support/termBuilder.ts";
 import { TerminologyBuilder } from "./support/terminologyBuilder.ts";
-import { randomSentence, randomWord } from "./support/random.ts";
+import { randomPhrase, randomSentence, randomWord } from "./support/random.ts";
 import { caseStyles } from "./support/caseStyles.ts";
 
 test("an avoided phrase in prose is reported with its place and the term to use instead", () => {
@@ -14,7 +14,7 @@ test("an avoided phrase in prose is reported with its place and the term to use 
 
   const uses = avoidedWordUsesIn(text, new TerminologyBuilder().withTerms(term).build());
 
-  assert.deepEqual(uses, [{ kind: "term", line: 2, column: before.length + 2, found: avoided, avoided, preferred: term.term, meaning: term.meaning }]);
+  assert.deepEqual(uses, [{ kind: "term", line: 2, column: before.length + 2, found: avoided, avoided, terms: [{ term: term.term, meaning: term.meaning }] }]);
 });
 
 test("an avoided phrase is reported whatever its letters' case", () => {
@@ -179,4 +179,16 @@ test("a name that a name another system fixes starts is a use of the avoided phr
   const uses = avoidedWordUsesIn(`${fixed}${caseStyles.PascalCase?.([randomWord()])} = 1;`, new TerminologyBuilder().withTerms(term).withNamesFixedElsewhere(fixed).build());
 
   assert.equal(uses.length, 1);
+});
+
+test("a word avoided in favor of several terms is reported once, naming each of them", () => {
+  const avoided = randomPhrase();
+  const [first, second] = [new TermBuilder().avoiding(avoided).build(), new TermBuilder().avoiding(randomPhrase(), avoided).build()];
+
+  const uses = avoidedWordUsesIn(avoided, new TerminologyBuilder().withTerms(first, second).build());
+
+  assert.deepEqual(
+    uses.map((use) => (use.kind === "term" ? use.terms : [])),
+    [[{ term: first.term, meaning: first.meaning }, { term: second.term, meaning: second.meaning }]],
+  );
 });

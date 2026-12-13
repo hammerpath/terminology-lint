@@ -1,11 +1,13 @@
 import { formsOf } from "./plurals.ts";
-import type { Terminology } from "./terminology.ts";
+import { type Terminology, sameWords } from "./terminology.ts";
 import { type Word, wordsOf } from "./words.ts";
 
 type Place = { line: number; column: number; found: string };
 
 export type AvoidedWordUse = Place &
-  ({ kind: "term"; avoided: string; preferred: string; meaning: string } | { kind: "spelling"; avoided: string; preferred: string });
+  ({ kind: "term"; avoided: string; terms: AgreedTerm[] } | { kind: "spelling"; avoided: string; preferred: string });
+
+export type AgreedTerm = { term: string; meaning: string };
 
 type Span = { start: number; end: number };
 type WordSpan = { first: number; last: number };
@@ -23,12 +25,10 @@ export function avoidedWordUsesIn(text: string, terminology: Terminology): Avoid
     const words = wordsOf(line);
     const placeOf = ({ start, end }: Span): Place => ({ line: index + 1, column: start + 1, found: written.slice(start, end) });
     const agreed = terminology.terms.flatMap((term) => wordSpansOf(term.term, words, line));
-    const termUses = terminology.terms.flatMap((term) =>
-      term.avoid.flatMap((avoided) =>
-        wordSpansOf(avoided, words, line)
-          .filter((span) => !agreed.some((within) => within.first <= span.first && span.last <= within.last))
-          .map((span) => ({ kind: "term" as const, ...placeOf(spanOf(span, words)), avoided, preferred: term.term, meaning: term.meaning })),
-      ),
+    const termUses = avoidedWordsOf(terminology).flatMap(({ avoided, terms }) =>
+      wordSpansOf(avoided, words, line)
+        .filter((span) => !agreed.some((within) => within.first <= span.first && span.last <= within.last))
+        .map((span) => ({ kind: "term" as const, ...placeOf(spanOf(span, words)), avoided, terms })),
     );
     const spellingUses = Object.entries(terminology.spellings).flatMap(([avoided, preferred]) =>
       (singleWord.test(avoided) ? wordSpansOf(avoided, words, line).map((span) => spanOf(span, words)) : literalSpansOf(avoided, line)).map(
@@ -82,4 +82,17 @@ function withoutNamesFixedElsewhere(line: string, names: string[]): string {
 
 function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function avoidedWordsOf(terminology: Terminology): { avoided: string; terms: AgreedTerm[] }[] {
+  return terminology.terms.reduce<{ avoided: string; terms: AgreedTerm[] }[]>(
+    (all, { term, meaning, avoid }) =>
+      avoid.reduce((grouped, avoided) => {
+        const known = grouped.find((other) => sameWords(other.avoided, avoided));
+        return known
+          ? grouped.map((other) => (other === known ? { ...other, terms: [...other.terms, { term, meaning }] } : other))
+          : [...grouped, { avoided, terms: [{ term, meaning }] }];
+      }, all),
+    [],
+  );
 }

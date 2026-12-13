@@ -56,7 +56,7 @@ export function run(args: string[], console: Console): number {
 
 function report({ uses, lowerable }: CheckResult, console: Console): number {
   for (const use of uses) {
-    const instead = use.kind === "term" ? `use "${use.preferred}": ${use.meaning}` : `write "${use.preferred}"`;
+    const instead = use.kind === "term" ? use.terms.map(({ term, meaning }) => `use "${term}": ${meaning}`).join("\n      or ") : `write "${use.preferred}"`;
     console.stdout(`${use.path}:${use.line}:${use.column}  "${use.found}" → ${instead}\n`);
   }
   for (const { path, avoided, kept, found } of lowerable) {

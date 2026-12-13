@@ -29,6 +29,16 @@ test("check fails and names each avoided spelling with the spelling to write ins
   assert.match(fixture.stdout.text(), new RegExp(`${path}:1:1.*${avoided}.*${preferred}`));
 });
 
+test("check names every term a word avoided in favor of several terms may stand in for", () => {
+  const avoided = randomPhrase();
+  const [first, second] = [termAvoiding(avoided), termAvoiding(avoided)];
+  const fixture = new CliFixture(new Repo().withTerminology({ terms: [first, second] }).withFile(`${randomWord()}.ts`, avoided).root);
+
+  fixture.createSut()(["check"]);
+
+  assert.match(fixture.stdout.text(), new RegExp(`${avoided}[^]*${first.term}[^]*${first.meaning}[^]*${second.term}[^]*${second.meaning}`));
+});
+
 test("check passes on a repo without uses", () => {
   const fixture = new CliFixture(new Repo().withTerminology({ terms: [termAvoiding(randomPhrase())] }).withFile(`${randomWord()}.ts`, randomSentence()).root);
 

@@ -58,11 +58,13 @@ A repo without `package.json` runs it with `npx terminology-lint check`, in CI a
 |---|---|
 | `terms` | The agreed terms. Each has the `term`, its `meaning`, the words to `avoid` in its place, and the words it is `confusedWith`: right in another sense, so shown to readers but never reported. |
 | `spellings` | Spellings to avoid, each with the spelling to write instead. |
-| `fixedElsewhere` | Exact names another system fixes, such as an external API's field. Never reported. |
+| `fixedElsewhere` | Exact names another system fixes, such as an external API's field. Never reported. A list of names, or an object giving each name the reason it is fixed: `{ "OrderRowId": "The payment provider's field" }`. |
 | `include` | Glob patterns of the files to check. Every file git does not ignore when left out. |
 | `exclude` | Glob patterns of files not to check, such as generated code or migrations. |
 
-The `$schema` gives an editor completion and validation. `check` refuses a terminology that contradicts itself: a term twice, a term that another term avoids, or one word avoided in favor of two terms.
+The `$schema` gives an editor completion and validation. `check` refuses a terminology that contradicts itself: a term twice, or a term that another term avoids.
+
+One word may be avoided in favor of several terms, when which term it stands in for depends on its sense: "deploy" for both *apply* and *install*. A use of it is reported once, naming each term and its meaning.
 
 ## What is reported
 
