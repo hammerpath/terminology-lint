@@ -1,0 +1,43 @@
+{
+  "name": "terminology-lint",
+  "version": "0.1.0",
+  "description": "Lints a codebase for words its terminology says not to use: identifiers in every case style, comments, strings and docs.",
+  "type": "module",
+  "bin": {
+    "terminology-lint": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "terminology.schema.json"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "keywords": [
+    "lint",
+    "terminology",
+    "glossary",
+    "ubiquitous language",
+    "domain-driven design",
+    "vocabulary"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test 'test/**/*.test.ts'",
+    "lint-terminology": "tsx src/cli.ts check",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/picomatch": "^4.0.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "picomatch": "^4.0.7"
+  }
+}
