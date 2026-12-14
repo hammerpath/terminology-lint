@@ -187,3 +187,36 @@ test("a name fixed elsewhere except in some files is reported in those files", (
 
   assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
 });
+
+test("text between backticks is not checked in a file the terminology skips backticked text in", () => {
+  const avoided = randomPhrase();
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { skipBacktickedIn: ["**/*.md"] }))
+    .withFile(`${randomWord()}.md`, `${randomSentence()} \`${avoided}\` ${randomSentence()}`);
+
+  assert.deepEqual(check(repo.root).uses, []);
+});
+
+test("text outside backticks is checked in a file the terminology skips backticked text in", () => {
+  const avoided = randomPhrase();
+  const path = `${randomWord()}.md`;
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { skipBacktickedIn: ["**/*.md"] })).withFile(path, `\`${randomWord()}\` ${avoided} \`${randomWord()}\``);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});
+
+test("text between backticks is checked in a file the terminology does not skip backticked text in", () => {
+  const avoided = randomPhrase();
+  const path = `${randomWord()}.ts`;
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { skipBacktickedIn: ["**/*.md"] })).withFile(path, `\`${avoided}\``);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});
+
+test("a backtick left open is not checked as the start of backticked text", () => {
+  const avoided = randomPhrase();
+  const path = `${randomWord()}.md`;
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided, { skipBacktickedIn: ["**/*.md"] })).withFile(path, `\`${avoided}\n${randomWord()}\``);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});

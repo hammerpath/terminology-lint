@@ -21,6 +21,6 @@ export class TerminologyBuilder {
   }
 
   build(): Terminology {
-    return { terms: this.terms, spellings: this.spellings, fixedElsewhere: this.fixedElsewhere, include: [], exclude: [] };
+    return { terms: this.terms, spellings: this.spellings, fixedElsewhere: this.fixedElsewhere, include: [], exclude: [], skipBacktickedIn: [] };
   }
 }

@@ -8,7 +8,7 @@ test("a terminology that names only its terms gets empty defaults for everything
 
   const terminology = terminologyFrom({ terms: [{ term, meaning }] });
 
-  assert.deepEqual(terminology, { terms: [{ term, meaning, avoid: [], confusedWith: [] }], spellings: {}, fixedElsewhere: [], include: [], exclude: [] });
+  assert.deepEqual(terminology, { terms: [{ term, meaning, avoid: [], confusedWith: [] }], spellings: {}, fixedElsewhere: [], include: [], exclude: [], skipBacktickedIn: [] });
 });
 
 test("a terminology keeps every part it is given", () => {
@@ -20,6 +20,7 @@ test("a terminology keeps every part it is given", () => {
     fixedElsewhere: [fixed],
     include: [randomWord()],
     exclude: [randomWord()],
+    skipBacktickedIn: [randomWord()],
   };
 
   const { $schema: _, ...expected } = json;
@@ -40,6 +41,7 @@ const invalid: Record<string, () => unknown> = {
   "has an avoided word with a part it does not know": () => ({ terms: [{ ...term(), avoid: [{ word: randomPhrase(), [randomWord()]: [] }] }] }),
   "has a spelling whose preferred spelling is not text": () => ({ terms: [], spellings: { [randomWord()]: 1 } }),
   "has a part it does not know": () => ({ terms: [], [randomWord()]: [] }),
+  "has files to skip backticked text in that are not a list of text": () => ({ terms: [], skipBacktickedIn: randomWord() }),
   "has a reason a name is fixed elsewhere that is not text": () => ({ terms: [], fixedElsewhere: { [randomWord()]: 1 } }),
   "has a name fixed elsewhere in some files without a reason": () => ({ terms: [], fixedElsewhere: { [randomWord()]: { in: [randomWord()] } } }),
   "has a name fixed elsewhere with a part it does not know": () => ({ terms: [], fixedElsewhere: { [randomWord()]: { reason: randomSentence(), [randomWord()]: [] } } }),

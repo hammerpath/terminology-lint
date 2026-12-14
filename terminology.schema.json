@@ -133,6 +133,13 @@
         "type": "string"
       },
       "description": "Glob patterns of files not to check, such as generated code or migrations."
+    },
+    "skipBacktickedIn": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Glob patterns of files, such as Markdown docs, in which text between backticks on one line is not checked: a code span quoting a name or an example."
     }
   },
   "definitions": {

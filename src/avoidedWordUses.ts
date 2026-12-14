@@ -26,12 +26,15 @@ const ignoreLine = "terminology-lint-ignore-line";
 const ignoreNextLine = "terminology-lint-ignore-next-line";
 const singleWord = /^\p{L}+$/u;
 
-export function avoidedWordUsesIn(text: string, terminology: Terminology): AvoidedWordUse[] {
+export type Reading = { skipBackticked: boolean };
+
+export function avoidedWordUsesIn(text: string, terminology: Terminology, { skipBackticked }: Reading = { skipBackticked: false }): AvoidedWordUse[] {
   const { agreed, avoided, spellings, literalSpellings, fixedElsewhere } = prepare(terminology);
   const lines = text.split("\n");
   return lines.flatMap((written, index) => {
     if (written.includes(ignoreLine) || lines[index - 1]?.includes(ignoreNextLine)) return [];
-    const line = withoutNamesFixedElsewhere(withoutIgnore(written), fixedElsewhere);
+    const checked = skipBackticked ? withoutBackticked(withoutIgnore(written)) : withoutIgnore(written);
+    const line = withoutNamesFixedElsewhere(checked, fixedElsewhere);
     const words = wordsOf(line);
     const placeOf = ({ start, end }: Span): Place => ({ line: index + 1, column: start + 1, found: written.slice(start, end) });
     const agreedSpans = placesIn(agreed, words, line).map(({ span }) => span);
@@ -115,6 +118,10 @@ function literalSpansOf(pattern: RegExp, line: string): Span[] {
 function withoutIgnore(line: string): string {
   const at = line.indexOf(ignoreNextLine);
   return at === -1 ? line : line.slice(0, at);
+}
+
+function withoutBackticked(line: string): string {
+  return line.replace(/`[^`]*`/g, (found) => ".".repeat(found.length));
 }
 
 function withoutNamesFixedElsewhere(line: string, fixedElsewhere: RegExp): string {

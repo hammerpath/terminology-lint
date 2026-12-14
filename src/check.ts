@@ -99,10 +99,11 @@ function checkedFilesIn(root: string, terminology: Terminology): string[] {
 
 function usesIn(root: string, paths: string[], terminology: Terminology): FileUse[] {
   const holds = filesMatcher();
+  const skipsBackticked = picomatch(terminology.skipBacktickedIn, { dot: true });
   return paths.flatMap((path) => {
     const content = readFileSync(join(root, path));
     if (content.includes(0)) return [];
-    return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds)).map((use) => ({ path, ...use }));
+    return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds), { skipBackticked: skipsBackticked(path) }).map((use) => ({ path, ...use }));
   });
 }
 

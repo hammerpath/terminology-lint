@@ -19,11 +19,12 @@ export type Terminology = {
   fixedElsewhere: FixedName[];
   include: string[];
   exclude: string[];
+  skipBacktickedIn: string[];
 };
 
 export class InvalidTerminology extends Error {}
 
-const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude"]);
+const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude", "skipBacktickedIn"]);
 const termParts = new Set(["term", "meaning", "avoid", "confusedWith"]);
 const avoidedParts = new Set(["word", "in", "notIn"]);
 const fixedNameParts = new Set(["reason", "in", "notIn"]);
@@ -38,6 +39,7 @@ export function terminologyFrom(json: unknown): Terminology {
     fixedElsewhere: namesFixedElsewhereFrom(object.fixedElsewhere),
     include: textsFrom(object.include, '"include"'),
     exclude: textsFrom(object.exclude, '"exclude"'),
+    skipBacktickedIn: textsFrom(object.skipBacktickedIn, '"skipBacktickedIn"'),
   };
   agreesWithItself(terminology.terms);
   return terminology;
