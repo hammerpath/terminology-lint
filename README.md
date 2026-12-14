@@ -43,24 +43,29 @@ A repo without `package.json` runs it with `npx terminology-lint check`, in CI a
     {
       "term": "order line",
       "meaning": "One product and its quantity on an order.",
-      "avoid": ["order row", "line item"],
+      "avoid": ["order row", { "word": "line item", "notIn": ["billing/**"] }],
       "confusedWith": ["delivery line"]
     }
   ],
   "spellings": { "catalogue": "catalog", "set-up": "setup" },
-  "fixedElsewhere": ["OrderRowId"],
+  "fixedElsewhere": {
+    "OrderRowId": "The payment provider's field",
+    "Option": { "reason": "Rust's standard type", "in": ["backend/**"] }
+  },
   "include": ["src/**", "docs/**", "README.md"],
-  "exclude": ["**/migrations/**", "**/generated/**"]
+  "exclude": ["**/migrations/**", "**/generated/**", "src/locales/sv-SE.json"],
+  "skipBacktickedIn": ["**/*.md"]
 }
 ```
 
 | Part | What it is |
 |---|---|
-| `terms` | The agreed terms. Each has the `term`, its `meaning`, the words to `avoid` in its place, and the words it is `confusedWith`: right in another sense, so shown to readers but never reported. |
+| `terms` | The agreed terms. Each has the `term`, its `meaning`, the words to `avoid` in its place, and the words it is `confusedWith`: right in another sense, so shown to readers but never reported. A word wrong only in some files is avoided as `{ "word": "line item", "in": ["src/**"] }` or `{ "word": "line item", "notIn": ["billing/**"] }`. |
 | `spellings` | Spellings to avoid, each with the spelling to write instead. |
-| `fixedElsewhere` | Exact names another system fixes, such as an external API's field. Never reported. A list of names, or an object giving each name the reason it is fixed: `{ "OrderRowId": "The payment provider's field" }`. |
+| `fixedElsewhere` | Exact names another system fixes, such as an external API's field or a language's own type. Never reported. A list of names, or an object giving each name the reason it is fixed: `{ "OrderRowId": "The payment provider's field" }`. A name fixed only in some files gets them beside its reason: `{ "Option": { "reason": "Rust's standard type", "in": ["backend/**"] } }`, or `notIn`. |
 | `include` | Glob patterns of the files to check. Every file git does not ignore when left out. |
-| `exclude` | Glob patterns of files not to check, such as generated code or migrations. |
+| `exclude` | Glob patterns of files not to check, such as generated code, migrations, and translation files in another language than the terminology's, whose words are that language's, not the terms'. |
+| `skipBacktickedIn` | Glob patterns of files, such as Markdown docs, in which text between backticks on one line is not checked: a code span quoting a name or an example. |
 
 The `$schema` gives an editor completion and validation. `check` refuses a terminology that contradicts itself: a term twice, or a term that another term avoids.
 
@@ -75,7 +80,7 @@ One word may be avoided in favor of several terms, when which term it stands in 
 - **Not inside an agreed term.** With "line" avoided elsewhere, "order line" is still fine, while a "line" next to it is reported.
 - **Spellings** of one word are found the same way as terms. A spelling written with a hyphen or another mark, such as `set-up`, is found only as written.
 
-Not checked: files git ignores (outside a git repo, `node_modules` and `.git`), lockfiles, binary files, `terminology.json` and the baseline.
+Not checked: files git ignores (outside a git repo, `node_modules` and `.git`), lockfiles (any `*.lock`, and `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `go.sum`, `packages.lock.json` and `Package.resolved`), binary files, `terminology.json` and the baseline.
 
 ## Ignoring a line
 
@@ -94,7 +99,7 @@ Everything after `terminology-lint-ignore-next-line` on its line is not checked 
 npx terminology-lint baseline
 ```
 
-This writes `terminology-baseline.json` with the uses the repo holds now, counted per file and avoided word. `check` then reports a file's uses of a word only when the file holds more than the baseline keeps, so only new uses fail. When a file holds fewer, `check` fails too and asks for the baseline to be lowered, so it only ever shrinks. `baseline` refuses to keep more uses than the baseline before; `baseline --force` writes it anyway.
+This writes `terminology-baseline.json` with the uses the repo holds now, counted per file and avoided word. `check` then reports a file's uses of a word only when the file holds more than the baseline keeps, so only new uses fail. When a file holds fewer, `check` fails too and asks for the baseline to be lowered, so it only ever shrinks. `baseline` refuses to keep more uses than the baseline before; `baseline --force` writes it anyway. A file that moved, or a file that is gone or no longer checked whose text moved into another, is not more uses: the uses the baseline kept for a file no longer checked may turn up in other files, as many of each avoided word as it kept.
 
 ## Commands
 
@@ -104,6 +109,7 @@ This writes `terminology-baseline.json` with the uses the repo holds now, counte
 | `terminology-lint baseline [--force]` | Writes `terminology-baseline.json`. |
 | `terminology-lint list` | Shows every term with its meaning, the words it avoids and what it is confused with. |
 | `terminology-lint add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...` | Adds a term in alphabetical order, or gives one the terminology has a new meaning and more words to avoid. |
+| `terminology-lint add --from <file>` | Adds every term in a JSON file shaped like `terminology.json`, as `add` does one by one, words avoided in some files included. Writes none of them when one would make the terminology contradict itself. |
 | `terminology-lint init` | Creates `terminology.json`, and adds the `lint-terminology` script to `package.json`. |
 
 ## From code
