@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { type CheckResult, check, readTerminology, terminologyFile, writeBaseline } from "./check.ts";
-import { type Term, sameWords, terminologyFrom } from "./terminology.ts";
+import { type Avoided, type Term, sameWords, terminologyFrom } from "./terminology.ts";
 
 export type Console = { root: string; stdout: (text: string) => void; stderr: (text: string) => void };
 
@@ -70,9 +70,14 @@ function report({ uses, lowerable }: CheckResult, console: Console): number {
 function described(term: Term): string {
   return [
     `${term.term}\n  ${term.meaning}\n`,
-    term.avoid.length > 0 ? `  Avoid: ${term.avoid.join(", ")}\n` : "",
+    term.avoid.length > 0 ? `  Avoid: ${term.avoid.map(describedAvoided).join(", ")}\n` : "",
     term.confusedWith.length > 0 ? `  Not to be confused with: ${term.confusedWith.join(", ")}\n` : "",
   ].join("");
+}
+
+function describedAvoided({ word, in: within, notIn }: Avoided): string {
+  const files = [within.length > 0 ? `in ${within.join(", ")}` : "", notIn.length > 0 ? `not in ${notIn.join(", ")}` : ""].filter((part) => part !== "");
+  return files.length === 0 ? word : `${word} (${files.join("; ")})`;
 }
 
 function add(args: string[], root: string): void {
@@ -91,12 +96,25 @@ function add(args: string[], root: string): void {
   const term: Term = {
     term: existing?.term ?? name,
     meaning,
-    avoid: withNew(existing?.avoid ?? [], values.avoid ?? []),
+    avoid: withNewAvoided(existing?.avoid ?? [], values.avoid ?? []),
     confusedWith: withNew(existing?.confusedWith ?? [], values["confused-with"] ?? []),
   };
-  const updated = { ...json, terms: [...terms.filter((other) => other !== existing), term].sort((first, second) => first.term.localeCompare(second.term)) };
+  const updated = { ...json, terms: [...terms.filter((other) => other !== existing), term].sort((first, second) => first.term.localeCompare(second.term)).map(termJson) };
   terminologyFrom(updated);
   writeFileSync(path, `${JSON.stringify(updated, null, 2)}\n`);
+}
+
+function withNewAvoided(avoided: Avoided[], added: string[]): Avoided[] {
+  return added.reduce((all, word) => (all.some((known) => sameWords(known.word, word)) ? all : [...all, { word, in: [], notIn: [] }]), avoided);
+}
+
+function termJson({ term, meaning, avoid, confusedWith }: Term): object {
+  return { term, meaning, avoid: avoid.map(avoidedJson), confusedWith };
+}
+
+function avoidedJson({ word, in: within, notIn }: Avoided): string | object {
+  if (within.length === 0 && notIn.length === 0) return word;
+  return { word, ...(within.length > 0 ? { in: within } : {}), ...(notIn.length > 0 ? { notIn } : {}) };
 }
 
 function withNew(words: string[], added: string[]): string[] {

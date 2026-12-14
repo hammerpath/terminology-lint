@@ -49,7 +49,7 @@ export function avoidedWordUsesIn(text: string, terminology: Terminology): Avoid
 function prepare(terminology: Terminology): Prepared {
   const groups = new Map<string, { avoided: string; terms: AgreedTerm[] }>();
   for (const { term, meaning, avoid } of terminology.terms) {
-    for (const avoided of avoid) {
+    for (const { word: avoided } of avoid) {
       const key = keyOf(avoided);
       const group = groups.get(key) ?? { avoided, terms: [] };
       group.terms.push({ term, meaning });

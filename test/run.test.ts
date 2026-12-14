@@ -142,6 +142,25 @@ test("add gives a term it already has the new meaning and the words it did not y
   assert.deepEqual(repo.terminology().terms, [{ ...term, meaning, avoid: [...term.avoid, avoided] }]);
 });
 
+test("add keeps the files a word is avoided in and not in", () => {
+  const avoided = { word: randomPhrase(), in: [randomWord()], notIn: [randomWord()] };
+  const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [avoided], confusedWith: [] };
+  const repo = new Repo().withTerminology({ terms: [term] });
+
+  new CliFixture(repo.root).createSut()(["add", term.term, "--avoid", randomPhrase()]);
+
+  assert.deepEqual((repo.terminology().terms as { avoid: unknown[] }[])[0]?.avoid[0], avoided);
+});
+
+test("list shows the files a word is avoided in and not in", () => {
+  const avoided = { word: randomPhrase(), in: [randomWord()], notIn: [randomWord()] };
+  const fixture = new CliFixture(new Repo().withTerminology({ terms: [{ term: randomPhrase(), meaning: randomSentence(), avoid: [avoided] }] }).root);
+
+  fixture.createSut()(["list"]);
+
+  assert.match(fixture.stdout.text(), new RegExp(`${avoided.word} \\(in ${avoided.in[0]}; not in ${avoided.notIn[0]}\\)`));
+});
+
 test("add keeps a term's meaning when it is given none", () => {
   const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [], confusedWith: [] };
   const repo = new Repo().withTerminology({ terms: [term] });

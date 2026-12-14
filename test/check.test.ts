@@ -5,7 +5,7 @@ import { check, NoTerminology } from "../src/check.ts";
 import { Repo } from "./support/repo.ts";
 import { randomPhrase, randomSentence, randomWord } from "./support/random.ts";
 
-const terminologyAvoiding = (avoided: string, more: object = {}): object => ({ terms: [{ term: randomPhrase(), meaning: randomSentence(), avoid: [avoided] }], ...more });
+const terminologyAvoiding = (avoided: unknown, more: object = {}): object => ({ terms: [{ term: randomPhrase(), meaning: randomSentence(), avoid: [avoided] }], ...more });
 
 test("an avoided phrase in a file is reported with the file's path from the root", () => {
   const avoided = randomPhrase();
@@ -123,4 +123,36 @@ test("a file in node_modules is not checked in a git repo that does not ignore i
   const repo = new Repo().withGit().withTerminology(terminologyAvoiding(avoided)).withFile(join(randomWord(), "node_modules", `${randomWord()}.js`), avoided);
 
   assert.deepEqual(check(repo.root).uses, []);
+});
+
+test("a word avoided only in some files is reported in those files", () => {
+  const avoided = randomPhrase();
+  const folder = randomWord();
+  const path = `${folder}/${randomWord()}.ts`;
+  const repo = new Repo().withTerminology(terminologyAvoiding({ word: avoided, in: [`${folder}/**`] })).withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});
+
+test("a word avoided only in some files is not reported in the others", () => {
+  const avoided = randomPhrase();
+  const repo = new Repo().withTerminology(terminologyAvoiding({ word: avoided, in: [`${randomWord()}/**`] })).withFile(`${randomWord()}/${randomWord()}.ts`, avoided);
+
+  assert.deepEqual(check(repo.root).uses, []);
+});
+
+test("a word avoided except in some files is not reported in those files", () => {
+  const avoided = randomPhrase();
+  const folder = randomWord();
+  const repo = new Repo().withTerminology(terminologyAvoiding({ word: avoided, notIn: [`${folder}/**`] })).withFile(`${folder}/${randomWord()}.ts`, avoided);
+
+  assert.deepEqual(check(repo.root).uses, []);
+});
+
+test("a word avoided except in some files is reported in the others", () => {
+  const avoided = randomPhrase();
+  const path = `${randomWord()}/${randomWord()}.ts`;
+  const repo = new Repo().withTerminology(terminologyAvoiding({ word: avoided, notIn: [`${randomWord()}/**`] })).withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
 });

@@ -1,10 +1,10 @@
-import type { Term } from "../../src/terminology.ts";
+import type { Avoided, Term } from "../../src/terminology.ts";
 import { randomPhrase, randomSentence } from "./random.ts";
 
 export class TermBuilder {
   private term = randomPhrase();
   private meaning = randomSentence();
-  private avoid: string[] = [randomPhrase()];
+  private avoid: Avoided[] = [{ word: randomPhrase(), in: [], notIn: [] }];
   private confusedWith: string[] = [];
 
   withTerm(term: string): this {
@@ -12,8 +12,8 @@ export class TermBuilder {
     return this;
   }
 
-  avoiding(...avoid: string[]): this {
-    this.avoid = avoid;
+  avoiding(...words: string[]): this {
+    this.avoid = words.map((word) => ({ word, in: [], notIn: [] }));
     return this;
   }
 

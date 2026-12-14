@@ -1,9 +1,13 @@
 import { wordsOf } from "./words.ts";
 
+export type Files = { in: string[]; notIn: string[] };
+
+export type Avoided = { word: string } & Files;
+
 export type Term = {
   term: string;
   meaning: string;
-  avoid: string[];
+  avoid: Avoided[];
   confusedWith: string[];
 };
 
@@ -19,6 +23,7 @@ export class InvalidTerminology extends Error {}
 
 const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude"]);
 const termParts = new Set(["term", "meaning", "avoid", "confusedWith"]);
+const avoidedParts = new Set(["word", "in", "notIn"]);
 
 export function terminologyFrom(json: unknown): Terminology {
   const object = objectFrom(json, "The terminology");
@@ -51,14 +56,28 @@ function termFrom(json: unknown, index: number): Term {
   const { term, meaning } = object;
   if (typeof term !== "string" || normalized(term) === "") throw new InvalidTerminology(`Term ${index + 1} has no "term".`);
   if (typeof meaning !== "string") throw new InvalidTerminology(`"${term}" has no "meaning".`);
-  return { term, meaning, avoid: textsFrom(object.avoid, `"${term}"'s "avoid"`), confusedWith: textsFrom(object.confusedWith, `"${term}"'s "confusedWith"`) };
+  if (object.avoid !== undefined && !Array.isArray(object.avoid)) throw new InvalidTerminology(`"${term}"'s "avoid" is not a list.`);
+  const avoid = (object.avoid ?? []).map((avoided: unknown) => avoidedFrom(avoided, `"${term}"'s "avoid"`));
+  return { term, meaning, avoid, confusedWith: textsFrom(object.confusedWith, `"${term}"'s "confusedWith"`) };
+}
+
+function avoidedFrom(json: unknown, what: string): Avoided {
+  if (typeof json === "string") return { word: json, in: [], notIn: [] };
+  const object = objectFrom(json, `An avoided word in ${what}`);
+  onlyKnownParts(object, avoidedParts, `An avoided word in ${what}`);
+  if (typeof object.word !== "string" || normalized(object.word) === "") throw new InvalidTerminology(`An avoided word in ${what} has no "word".`);
+  return { word: object.word, ...filesFrom(object, `"${object.word}" in ${what}`) };
+}
+
+export function filesFrom(object: Record<string, unknown>, what: string): Files {
+  return { in: textsFrom(object.in, `${what}'s "in"`), notIn: textsFrom(object.notIn, `${what}'s "notIn"`) };
 }
 
 function agreesWithItself(terms: Term[]): void {
   terms.forEach((term, index) => {
     const twice = terms.slice(index + 1).find((other) => sameWords(other.term, term.term));
     if (twice) throw new InvalidTerminology(`"${term.term}" is a term twice.`);
-    for (const avoided of term.avoid) {
+    for (const { word: avoided } of term.avoid) {
       const agreed = terms.find((other) => sameWords(other.term, avoided));
       if (agreed) throw new InvalidTerminology(`"${term.term}" avoids "${avoided}", which is a term of its own.`);
     }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import picomatch from "picomatch";
 import { type AvoidedWordUse, avoidedWordUsesIn } from "./avoidedWordUses.ts";
 import { filesIn } from "./files.ts";
-import { type Terminology, terminologyFrom } from "./terminology.ts";
+import { type Files, type Terminology, terminologyFrom } from "./terminology.ts";
 
 export type FileUse = AvoidedWordUse & { path: string };
 export type Lowerable = { path: string; avoided: string; kept: number; found: number };
@@ -70,11 +70,29 @@ function allUsesIn(root: string): FileUse[] {
   const terminology = readTerminology(root);
   const included = terminology.include.length === 0 ? () => true : picomatch(terminology.include, { dot: true });
   const excluded = picomatch([...alwaysExcluded, ...terminology.exclude], { dot: true });
+  const holds = filesMatcher();
   return filesIn(root)
     .filter((path) => included(path) && !excluded(path) && statSync(join(root, path), { throwIfNoEntry: false })?.isFile())
     .flatMap((path) => {
       const content = readFileSync(join(root, path));
       if (content.includes(0)) return [];
-      return avoidedWordUsesIn(content.toString("utf8"), terminology).map((use) => ({ path, ...use }));
+      return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds)).map((use) => ({ path, ...use }));
     });
+}
+
+function terminologyIn(path: string, terminology: Terminology, holds: FilesMatcher): Terminology {
+  return { ...terminology, terms: terminology.terms.map((term) => ({ ...term, avoid: term.avoid.filter((avoided) => holds(avoided, path)) })) };
+}
+
+type FilesMatcher = (files: Files, path: string) => boolean;
+
+function filesMatcher(): FilesMatcher {
+  const matchers = new Map<string, (path: string) => boolean>();
+  const matching = (globs: string[], path: string): boolean => {
+    const key = JSON.stringify(globs);
+    const matcher = matchers.get(key) ?? picomatch(globs, { dot: true });
+    matchers.set(key, matcher);
+    return matcher(path);
+  };
+  return (files, path) => (files.in.length === 0 || matching(files.in, path)) && (files.notIn.length === 0 || !matching(files.notIn, path));
 }

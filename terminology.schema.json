@@ -35,10 +35,33 @@
           "avoid": {
             "type": "array",
             "items": {
-              "type": "string",
-              "minLength": 1
+              "oneOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "word"
+                  ],
+                  "properties": {
+                    "word": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "in": {
+                      "$ref": "#/definitions/in"
+                    },
+                    "notIn": {
+                      "$ref": "#/definitions/notIn"
+                    }
+                  }
+                }
+              ]
             },
-            "description": "Words and phrases that must not stand in for the term. Reported in identifiers in any case style, comments, strings and docs, singular or plural."
+            "description": "Words and phrases that must not stand in for the term. Reported in identifiers in any case style, comments, strings and docs, singular or plural. A word wrong only in some files is written { \"word\": ..., \"in\": [...] } or { \"word\": ..., \"notIn\": [...] }."
           },
           "confusedWith": {
             "type": "array",
@@ -88,6 +111,22 @@
         "type": "string"
       },
       "description": "Glob patterns of files not to check, such as generated code or migrations."
+    }
+  },
+  "definitions": {
+    "in": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Glob patterns of the only files it applies in."
+    },
+    "notIn": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Glob patterns of files it does not apply in."
     }
   }
 }
