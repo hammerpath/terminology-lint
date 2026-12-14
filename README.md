@@ -71,6 +71,21 @@ The `$schema` gives an editor completion and validation. `check` refuses a termi
 
 One word may be avoided in favor of several terms, when which term it stands in for depends on its sense: "deploy" for both *apply* and *install*. A use of it is reported once, naming each term and its meaning.
 
+## A word right in one sense, wrong in another
+
+When a word the terminology avoids turns out to be right in a sense of its own, such as *block* avoided for *end a friendship* and then needed for one person blocking another, make it a term and keep avoiding only the phrases that mean the wrong sense:
+
+```sh
+npx terminology-lint allow "end a friendship" block --confused-with
+npx terminology-lint add block --meaning "One person stops another from reaching them." --confused-with "end a friendship"
+npx terminology-lint add "end a friendship" --avoid "block friend" --avoid "block kid"
+npx terminology-lint baseline
+```
+
+`blockFriend` and `block_friends` are still reported; `blockUser` is not. A use of the bare word in the wrong sense is left to the reader, who sees the two listed as confused with each other.
+
+`allow` and `remove` leave uses the baseline keeps for the words no longer avoided, so `check` asks for the baseline to be lowered.
+
 ## What is reported
 
 - **Every case style.** Identifiers are split into words at case changes and separators, so an avoided phrase is found in camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and plain prose alike, whatever the letters' case.
@@ -109,7 +124,11 @@ This writes `terminology-baseline.json` with the uses the repo holds now, counte
 | `terminology-lint baseline [--force]` | Writes `terminology-baseline.json`. |
 | `terminology-lint list` | Shows every term with its meaning, the words it avoids and what it is confused with. |
 | `terminology-lint add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...` | Adds a term in alphabetical order, or gives one the terminology has a new meaning and more words to avoid. |
+| `terminology-lint add <term> --avoid <word> --in <glob> --not-in <glob>` | Avoids each word of the call only in the files `--in` names, or outside the ones `--not-in` names. |
 | `terminology-lint add --from <file>` | Adds every term in a JSON file shaped like `terminology.json`, as `add` does one by one, words avoided in some files included. Writes none of them when one would make the terminology contradict itself. |
+| `terminology-lint allow <term> <word> [--confused-with]` | Stops a term avoiding a word, in whatever files it was avoided in. With `--confused-with`, lists the word as confused with the term instead. |
+| `terminology-lint rename <term> <new term>` | Renames a term, and the term wherever another term lists it as confused with it. |
+| `terminology-lint remove <term>` | Removes a term, so the words it avoided are no longer reported. |
 | `terminology-lint init` | Creates `terminology.json`, and adds the `lint-terminology` script to `package.json`. |
 
 ## From code

@@ -16,9 +16,15 @@ Commands:
                          Refuses to keep more uses than the baseline before, unless --force. Uses kept for a file that is
                          gone or no longer checked may turn up in other files: a moved file is not more uses.
   list                   Show every term with its meaning, the words it avoids and what it is confused with.
-  add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...
+  add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]... [--in <glob>]... [--not-in <glob>]...
                          Add a term, or give a term the terminology has a new meaning and more words to avoid.
+                         --in and --not-in limit every word this call avoids to those files.
   add --from <file>      Add every term in a JSON file shaped like terminology.json, as add does one by one.
+  allow <term> <word> [--confused-with]
+                         Stop a term avoiding a word, and with --confused-with list the word as confused with it.
+  rename <term> <new term>
+                         Rename a term, and every term that lists it as confused with it.
+  remove <term>          Remove a term. The words it avoided are no longer reported.
   init                   Create terminology.json, and add a "lint-terminology" script to package.json.
 `;
 
@@ -37,6 +43,15 @@ export function run(args: string[], console: Console): number {
         return 0;
       case "add":
         add(rest, console.root);
+        return 0;
+      case "allow":
+        allow(rest, console);
+        return 0;
+      case "rename":
+        rename(rest, console.root);
+        return 0;
+      case "remove":
+        remove(rest, console);
         return 0;
       case "init":
         init(console);
@@ -85,12 +100,66 @@ function describedAvoided({ word, in: within, notIn }: Avoided): string {
 type Addition = { term: string; meaning: string | undefined; avoid: Avoided[]; confusedWith: string[] };
 
 function add(args: string[], root: string): void {
+  const additions = additionsFrom(args, root);
+  changeTerms(root, (terms) => additions.reduce(withAddition, terms));
+}
+
+function allow(args: string[], console: Console): void {
+  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: { "confused-with": { type: "boolean" } } });
+  const [name, word] = exactly(positionals, ["term", "word"], "allow");
+  changeTerms(console.root, (terms) => {
+    const term = termNamed(terms, name);
+    if (!term.avoid.some((avoided) => sameWords(avoided.word, word))) throw new Error(`"${term.term}" does not avoid "${word}".`);
+    const allowed = {
+      ...term,
+      avoid: term.avoid.filter((avoided) => !sameWords(avoided.word, word)),
+      confusedWith: values["confused-with"] ? withNew(term.confusedWith, [word]) : term.confusedWith,
+    };
+    return terms.map((other) => (other === term ? allowed : other));
+  });
+  console.stdout(`"${name}" no longer avoids "${word}". Run "terminology-lint baseline" if the baseline keeps uses of it.\n`);
+}
+
+function rename(args: string[], root: string): void {
+  const [name, renamed] = exactly(parseArgs({ args, allowPositionals: true }).positionals, ["term", "new term"], "rename");
+  changeTerms(root, (terms) => {
+    const term = termNamed(terms, name);
+    return terms.map((other) => ({
+      ...other,
+      term: other === term ? renamed : other.term,
+      confusedWith: other.confusedWith.map((word) => (sameWords(word, term.term) ? renamed : word)),
+    }));
+  });
+}
+
+function remove(args: string[], console: Console): void {
+  const name = parseArgs({ args, allowPositionals: true }).positionals.join(" ");
+  changeTerms(console.root, (terms) => {
+    const term = termNamed(terms, name);
+    return terms.filter((other) => other !== term);
+  });
+  console.stdout(`Removed "${name}". Run "terminology-lint baseline" if the baseline keeps uses of the words it avoided.\n`);
+}
+
+function changeTerms(root: string, change: (terms: Term[]) => Term[]): void {
   const path = join(root, terminologyFile);
   const json = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-  const terms = additionsFrom(args, root).reduce(withAddition, terminologyFrom(json).terms);
+  const terms = change(terminologyFrom(json).terms);
   const updated = { ...json, terms: terms.sort((first, second) => first.term.localeCompare(second.term)).map(termJson) };
   terminologyFrom(updated);
   writeFileSync(path, `${JSON.stringify(updated, null, 2)}\n`);
+}
+
+function termNamed(terms: Term[], name: string): Term {
+  const term = terms.find((other) => sameWords(other.term, name));
+  if (term === undefined) throw new Error(`"${name}" is not a term.`);
+  return term;
+}
+
+function exactly(positionals: string[], names: [string, string], command: string): [string, string] {
+  const [first, second, ...rest] = positionals;
+  if (first === undefined || second === undefined || rest.length > 0) throw new Error(`${command} takes ${names.map((name) => `<${name}>`).join(" ")}; quote a term of several words.`);
+  return [first, second];
 }
 
 function additionsFrom(args: string[], root: string): Addition[] {
@@ -101,13 +170,20 @@ function additionsFrom(args: string[], root: string): Addition[] {
   const { positionals, values } = parseArgs({
     args,
     allowPositionals: true,
-    options: { meaning: { type: "string" }, avoid: { type: "string", multiple: true }, "confused-with": { type: "string", multiple: true } },
+    options: {
+      meaning: { type: "string" },
+      avoid: { type: "string", multiple: true },
+      "confused-with": { type: "string", multiple: true },
+      in: { type: "string", multiple: true },
+      "not-in": { type: "string", multiple: true },
+    },
   });
+  const files = { in: values.in ?? [], notIn: values["not-in"] ?? [] };
   return [
     {
       term: positionals.join(" "),
       meaning: values.meaning,
-      avoid: (values.avoid ?? []).map((word) => ({ word, in: [], notIn: [] })),
+      avoid: (values.avoid ?? []).map((word) => ({ word, ...files })),
       confusedWith: values["confused-with"] ?? [],
     },
   ];

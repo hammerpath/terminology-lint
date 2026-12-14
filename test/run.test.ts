@@ -237,6 +237,119 @@ test("add refuses a term that would make the terminology contradict itself", () 
   assert.deepEqual(repo.terminology(), { terms: [term] });
 });
 
+test("add --in and --not-in limit every word the call avoids to those files", () => {
+  const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [], confusedWith: [] };
+  const [first, second, within, notIn] = [randomPhrase(), randomPhrase(), randomWord(), randomWord()];
+  const repo = new Repo().withTerminology({ terms: [term] });
+
+  new CliFixture(repo.root).createSut()(["add", term.term, "--avoid", first, "--avoid", second, "--in", within, "--not-in", notIn]);
+
+  assert.deepEqual(repo.terminology().terms, [{ ...term, avoid: [first, second].map((word) => ({ word, in: [within], notIn: [notIn] })) }]);
+});
+
+test("allow stops a term avoiding a word, whatever files it was avoided in", () => {
+  const [kept, allowed] = [randomPhrase(), randomPhrase()];
+  const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [kept, { word: allowed, in: [randomWord()] }], confusedWith: [] };
+  const repo = new Repo().withTerminology({ terms: [term] });
+
+  const exitCode = new CliFixture(repo.root).createSut()(["allow", term.term, allowed.toUpperCase()]);
+
+  assert.equal(exitCode, 0);
+  assert.deepEqual(repo.terminology().terms, [{ ...term, avoid: [kept] }]);
+});
+
+test("allow --confused-with lists the word the term stops avoiding as confused with it", () => {
+  const term = { ...termAvoiding(randomPhrase()), confusedWith: [randomWord()] };
+  const repo = new Repo().withTerminology({ terms: [term] });
+
+  new CliFixture(repo.root).createSut()(["allow", term.term, term.avoid[0] ?? "", "--confused-with"]);
+
+  assert.deepEqual(repo.terminology().terms, [{ ...term, avoid: [], confusedWith: [...term.confusedWith, term.avoid[0]] }]);
+});
+
+test("allow lets the word become a term of its own", () => {
+  const term = termAvoiding(randomPhrase());
+  const avoided = term.avoid[0] ?? "";
+  const repo = new Repo().withTerminology({ terms: [term] });
+  const sut = new CliFixture(repo.root).createSut();
+
+  sut(["allow", term.term, avoided, "--confused-with"]);
+  const exitCode = sut(["add", avoided, "--meaning", randomSentence()]);
+
+  assert.equal(exitCode, 0);
+  assert.deepEqual((repo.terminology().terms as { term: string }[]).map(({ term }) => term).sort(), [avoided, term.term].sort());
+});
+
+test("allow says to lower the baseline", () => {
+  const term = termAvoiding(randomPhrase());
+  const fixture = new CliFixture(new Repo().withTerminology({ terms: [term] }).root);
+
+  fixture.createSut()(["allow", term.term, term.avoid[0] ?? ""]);
+
+  assert.match(fixture.stdout.text(), /terminology-lint baseline/);
+});
+
+for (const [what, args] of [
+  ["a word the term does not avoid", (term: string) => ["allow", term, randomPhrase()]],
+  ["a term the terminology does not have", () => ["allow", randomPhrase(), randomPhrase()]],
+  ["anything but a term and a word", (term: string) => ["allow", term]],
+] as const) {
+  test(`allow refuses ${what} and leaves the terminology as it is`, () => {
+    const term = termAvoiding(randomPhrase());
+    const repo = new Repo().withTerminology({ terms: [term] });
+    const fixture = new CliFixture(repo.root);
+
+    const exitCode = fixture.createSut()(args(term.term));
+
+    assert.equal(exitCode, 2);
+    assert.notEqual(fixture.stderr.text(), "");
+    assert.deepEqual(repo.terminology().terms, [term]);
+  });
+}
+
+test("rename renames a term in alphabetical order and in every term confused with it", () => {
+  const term = { term: "a" + randomPhrase(), meaning: randomSentence(), avoid: [randomPhrase()], confusedWith: [] };
+  const other = { term: "m" + randomPhrase(), meaning: randomSentence(), avoid: [], confusedWith: [term.term] };
+  const renamed = "z" + randomPhrase();
+  const repo = new Repo().withTerminology({ terms: [term, other] });
+
+  const exitCode = new CliFixture(repo.root).createSut()(["rename", term.term, renamed]);
+
+  assert.equal(exitCode, 0);
+  assert.deepEqual(repo.terminology().terms, [{ ...other, confusedWith: [renamed] }, { ...term, term: renamed }]);
+});
+
+test("rename refuses a new name another term avoids", () => {
+  const avoided = randomPhrase();
+  const terms = [termAvoiding(avoided), { term: randomPhrase(), meaning: randomSentence() }];
+  const repo = new Repo().withTerminology({ terms });
+
+  const exitCode = new CliFixture(repo.root).createSut()(["rename", terms[1]?.term ?? "", avoided]);
+
+  assert.equal(exitCode, 2);
+  assert.deepEqual(repo.terminology().terms, terms);
+});
+
+test("remove takes a term out of the terminology", () => {
+  const [kept, removed] = [termAvoiding(randomPhrase()), termAvoiding(randomPhrase())];
+  const repo = new Repo().withTerminology({ terms: [kept, removed] });
+
+  const exitCode = new CliFixture(repo.root).createSut()(["remove", ...removed.term.split(" ")]);
+
+  assert.equal(exitCode, 0);
+  assert.deepEqual(repo.terminology().terms, [{ ...kept, confusedWith: [] }]);
+});
+
+test("remove refuses a term the terminology does not have", () => {
+  const term = termAvoiding(randomPhrase());
+  const repo = new Repo().withTerminology({ terms: [term] });
+
+  const exitCode = new CliFixture(repo.root).createSut()(["remove", randomPhrase()]);
+
+  assert.equal(exitCode, 2);
+  assert.deepEqual(repo.terminology().terms, [term]);
+});
+
 test("init creates an empty terminology that names its schema", () => {
   const repo = new Repo();
 
@@ -294,7 +407,7 @@ for (const args of [["--help"], ["-h"], []]) {
     const exitCode = fixture.createSut()(args);
 
     assert.equal(exitCode, 0);
-    for (const command of ["check", "baseline", "list", "add", "init"]) assert.ok(fixture.stdout.text().includes(command), command);
+    for (const command of ["check", "baseline", "list", "add", "allow", "rename", "remove", "init"]) assert.ok(fixture.stdout.text().includes(command), command);
   });
 }
 
