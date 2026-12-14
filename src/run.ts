@@ -13,7 +13,8 @@ const usage = `Usage: terminology-lint <command>
 Commands:
   check                  Report every use of a word the terminology avoids. Fails when there is one.
   baseline [--force]     Keep the uses the repo holds now in terminology-baseline.json, so check reports only new ones.
-                         Refuses to keep more uses than the baseline before, unless --force.
+                         Refuses to keep more uses than the baseline before, unless --force. Uses kept for a file that is
+                         gone or no longer checked may turn up in other files: a moved file is not more uses.
   list                   Show every term with its meaning, the words it avoids and what it is confused with.
   add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...
                          Add a term, or give a term the terminology has a new meaning and more words to avoid.

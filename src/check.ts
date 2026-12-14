@@ -40,16 +40,36 @@ export function check(root: string): CheckResult {
 
 export class BaselineWouldGrow extends Error {}
 
+type Growth = { path: string; avoided: string; from: number; to: number };
+
 export function writeBaseline(root: string, { force }: { force: boolean }): void {
   const before = readBaseline(root);
-  const after = counted(allUsesIn(root));
-  const grown = Object.entries(after).flatMap(([path, counts]) =>
-    Object.entries(counts).flatMap(([avoided, count]) => (count > (before?.[path]?.[avoided] ?? 0) ? [`${path}: "${avoided}" ${before?.[path]?.[avoided] ?? 0} → ${count}`] : [])),
-  );
-  if (before && !force && grown.length > 0) {
-    throw new BaselineWouldGrow(`The new baseline would keep more uses than the one before:\n${grown.join("\n")}\nFix them, or write it with --force.`);
+  const terminology = readTerminology(root);
+  const checked = checkedFilesIn(root, terminology);
+  const after = counted(usesIn(root, checked, terminology));
+  const grown = before && !force ? growthBeyondMoves(before, after, new Set(checked)) : [];
+  if (grown.length > 0) {
+    const lines = grown.map(({ path, avoided, from, to }) => `${path}: "${avoided}" ${from} → ${to}`);
+    throw new BaselineWouldGrow(`The new baseline would keep more uses than the one before:\n${lines.join("\n")}\nFix them, or write it with --force.`);
   }
   writeFileSync(join(root, baselineFile), `${JSON.stringify(after, null, 2)}\n`);
+}
+
+function growthBeyondMoves(before: Baseline, after: Baseline, checked: Set<string>): Growth[] {
+  const growth = Object.entries(after).flatMap(([path, counts]) =>
+    Object.entries(counts).flatMap(([avoided, to]) => {
+      const from = before[path]?.[avoided] ?? 0;
+      return to > from ? [{ path, avoided, from, to }] : [];
+    }),
+  );
+  const released = new Map<string, number>();
+  for (const [path, counts] of Object.entries(before)) {
+    if (checked.has(path)) continue;
+    for (const [avoided, kept] of Object.entries(counts)) released.set(avoided, (released.get(avoided) ?? 0) + kept);
+  }
+  const grownBy = new Map<string, number>();
+  for (const { avoided, from, to } of growth) grownBy.set(avoided, (grownBy.get(avoided) ?? 0) + to - from);
+  return growth.filter(({ avoided }) => (grownBy.get(avoided) ?? 0) > (released.get(avoided) ?? 0));
 }
 
 function readBaseline(root: string): Baseline | undefined {
@@ -68,16 +88,22 @@ function counted(uses: FileUse[]): Baseline {
 
 function allUsesIn(root: string): FileUse[] {
   const terminology = readTerminology(root);
+  return usesIn(root, checkedFilesIn(root, terminology), terminology);
+}
+
+function checkedFilesIn(root: string, terminology: Terminology): string[] {
   const included = terminology.include.length === 0 ? () => true : picomatch(terminology.include, { dot: true });
   const excluded = picomatch([...alwaysExcluded, ...terminology.exclude], { dot: true });
+  return filesIn(root).filter((path) => included(path) && !excluded(path) && statSync(join(root, path), { throwIfNoEntry: false })?.isFile());
+}
+
+function usesIn(root: string, paths: string[], terminology: Terminology): FileUse[] {
   const holds = filesMatcher();
-  return filesIn(root)
-    .filter((path) => included(path) && !excluded(path) && statSync(join(root, path), { throwIfNoEntry: false })?.isFile())
-    .flatMap((path) => {
-      const content = readFileSync(join(root, path));
-      if (content.includes(0)) return [];
-      return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds)).map((use) => ({ path, ...use }));
-    });
+  return paths.flatMap((path) => {
+    const content = readFileSync(join(root, path));
+    if (content.includes(0)) return [];
+    return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds)).map((use) => ({ path, ...use }));
+  });
 }
 
 function terminologyIn(path: string, terminology: Terminology, holds: FilesMatcher): Terminology {

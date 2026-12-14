@@ -104,3 +104,52 @@ test("a new baseline that keeps more uses is written when forced", () => {
 
   assert.deepEqual(repo.baseline(), { [path]: { [avoided]: 2 } });
 });
+
+test("a new baseline keeps the uses of a file that moved", () => {
+  const avoided = randomPhrase();
+  const [from, to] = [`${randomWord()}.ts`, `${randomWord()}.ts`];
+  const count = randomNumber(1, 4);
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(to, lines(avoided, count)).withBaseline({ [from]: { [avoided]: count } });
+
+  writeBaseline(repo.root, { force: false });
+
+  assert.deepEqual(repo.baseline(), { [to]: { [avoided]: count } });
+});
+
+test("a new baseline keeps the uses an excluded file had, in the file they moved to", () => {
+  const avoided = randomPhrase();
+  const folder = randomWord();
+  const [from, to] = [`${folder}/${randomWord()}.md`, `${randomWord()}.md`];
+  const repo = new Repo()
+    .withTerminology({ ...terminologyAvoiding(avoided), exclude: [`${folder}/**`] })
+    .withFile(from, avoided)
+    .withFile(to, avoided)
+    .withBaseline({ [from]: { [avoided]: 1 } });
+
+  writeBaseline(repo.root, { force: false });
+
+  assert.deepEqual(repo.baseline(), { [to]: { [avoided]: 1 } });
+});
+
+test("a new baseline that keeps more uses than a file that is gone had is refused", () => {
+  const avoided = randomPhrase();
+  const count = randomNumber(1, 4);
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(`${randomWord()}.ts`, lines(avoided, count + 1)).withBaseline({ [`${randomWord()}.ts`]: { [avoided]: count } });
+
+  assert.throws(() => writeBaseline(repo.root, { force: false }), BaselineWouldGrow);
+});
+
+test("the uses of a file that is gone make no room for another avoided phrase", () => {
+  const [gone, other] = [randomPhrase(), randomPhrase()];
+  const repo = new Repo().withTerminology(terminologyAvoiding(gone, other)).withFile(`${randomWord()}.ts`, other).withBaseline({ [`${randomWord()}.ts`]: { [gone]: 1 } });
+
+  assert.throws(() => writeBaseline(repo.root, { force: false }), BaselineWouldGrow);
+});
+
+test("the uses taken out of a file that is still checked make no room for uses in another", () => {
+  const avoided = randomPhrase();
+  const [fixed, added] = [`${randomWord()}.ts`, `${randomWord()}.ts`];
+  const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(fixed, randomSentence()).withFile(added, avoided).withBaseline({ [fixed]: { [avoided]: 1 } });
+
+  assert.throws(() => writeBaseline(repo.root, { force: false }), BaselineWouldGrow);
+});
