@@ -20,11 +20,12 @@ export type Terminology = {
   include: string[];
   exclude: string[];
   skipBacktickedIn: string[];
+  checkComments: boolean;
 };
 
 export class InvalidTerminology extends Error {}
 
-const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude", "skipBacktickedIn"]);
+const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude", "skipBacktickedIn", "checkComments"]);
 const termParts = new Set(["term", "meaning", "avoid", "confusedWith"]);
 const avoidedParts = new Set(["word", "in", "notIn"]);
 const fixedNameParts = new Set(["reason", "in", "notIn"]);
@@ -40,6 +41,7 @@ export function terminologyFrom(json: unknown): Terminology {
     include: textsFrom(object.include, '"include"'),
     exclude: textsFrom(object.exclude, '"exclude"'),
     skipBacktickedIn: textsFrom(object.skipBacktickedIn, '"skipBacktickedIn"'),
+    checkComments: checkCommentsFrom(object.checkComments),
   };
   agreesWithItself(terminology.terms);
   return terminology;
@@ -125,4 +127,10 @@ function fixedNameFrom(name: string, json: unknown): FixedName {
   onlyKnownParts(object, fixedNameParts, what);
   if (typeof object.reason !== "string") throw new InvalidTerminology(`The reason "${name}" is fixed elsewhere is not text.`);
   return { name, ...filesFrom(object, what) };
+}
+
+function checkCommentsFrom(json: unknown): boolean {
+  if (json === undefined) return false;
+  if (typeof json !== "boolean") throw new InvalidTerminology('"checkComments" is not true or false.');
+  return json;
 }

@@ -1,3 +1,4 @@
+import { type CommentSyntax, withoutComments } from "./comments.ts";
 import { formsOf } from "./plurals.ts";
 import type { Terminology } from "./terminology.ts";
 import { type Word, wordsOf } from "./words.ts";
@@ -26,14 +27,16 @@ const ignoreLine = "terminology-lint-ignore-line";
 const ignoreNextLine = "terminology-lint-ignore-next-line";
 const singleWord = /^\p{L}+$/u;
 
-export type Reading = { skipBackticked: boolean };
+export type Reading = { skipBackticked: boolean; skippedComments?: CommentSyntax | undefined };
 
-export function avoidedWordUsesIn(text: string, terminology: Terminology, { skipBackticked }: Reading = { skipBackticked: false }): AvoidedWordUse[] {
+export function avoidedWordUsesIn(text: string, terminology: Terminology, { skipBackticked, skippedComments }: Reading = { skipBackticked: false }): AvoidedWordUse[] {
   const { agreed, avoided, spellings, literalSpellings, fixedElsewhere } = prepare(terminology);
   const lines = text.split("\n");
+  const readLines = skippedComments === undefined ? lines : withoutComments(text, skippedComments).split("\n");
   return lines.flatMap((written, index) => {
     if (written.includes(ignoreLine) || lines[index - 1]?.includes(ignoreNextLine)) return [];
-    const checked = skipBackticked ? withoutBackticked(withoutIgnore(written)) : withoutIgnore(written);
+    const read = readLines[index] ?? "";
+    const checked = skipBackticked ? withoutBackticked(withoutIgnore(read)) : withoutIgnore(read);
     const line = withoutNamesFixedElsewhere(checked, fixedElsewhere);
     const words = wordsOf(line);
     const placeOf = ({ start, end }: Span): Place => ({ line: index + 1, column: start + 1, found: written.slice(start, end) });

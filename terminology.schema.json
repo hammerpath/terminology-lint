@@ -61,7 +61,7 @@
                 }
               ]
             },
-            "description": "Words and phrases that must not stand in for the term. Reported in identifiers in any case style, comments, strings and docs, singular or plural. A word wrong only in some files is written { \"word\": ..., \"in\": [...] } or { \"word\": ..., \"notIn\": [...] }."
+            "description": "Words and phrases that must not stand in for the term. Reported in identifiers in any case style, strings and docs, and in comments when checkComments is true, singular or plural. A word wrong only in some files is written { \"word\": ..., \"in\": [...] } or { \"word\": ..., \"notIn\": [...] }."
           },
           "confusedWith": {
             "type": "array",
@@ -140,6 +140,11 @@
         "type": "string"
       },
       "description": "Glob patterns of files, such as Markdown docs, in which text between backticks on one line is not checked: a code span quoting a name or an example."
+    },
+    "checkComments": {
+      "type": "boolean",
+      "default": false,
+      "description": "true to check the words in comments as well. Left out or false, comments are not checked."
     }
   },
   "definitions": {

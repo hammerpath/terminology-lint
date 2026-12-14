@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import picomatch from "picomatch";
 import { type AvoidedWordUse, avoidedWordUsesIn } from "./avoidedWordUses.ts";
+import { commentSyntaxOf } from "./comments.ts";
 import { filesIn } from "./files.ts";
 import { type Files, type Terminology, terminologyFrom } from "./terminology.ts";
 
@@ -103,7 +104,8 @@ function usesIn(root: string, paths: string[], terminology: Terminology): FileUs
   return paths.flatMap((path) => {
     const content = readFileSync(join(root, path));
     if (content.includes(0)) return [];
-    return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds), { skipBackticked: skipsBackticked(path) }).map((use) => ({ path, ...use }));
+    const reading = { skipBackticked: skipsBackticked(path), skippedComments: terminology.checkComments ? undefined : commentSyntaxOf(path) };
+    return avoidedWordUsesIn(content.toString("utf8"), terminologyIn(path, terminology, holds), reading).map((use) => ({ path, ...use }));
   });
 }
 

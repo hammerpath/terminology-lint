@@ -1,6 +1,6 @@
 # terminology-lint
 
-Lints a codebase for the words its terminology says not to use. Agree once that it is an **order line**, never an *order row*, and every `orderRow`, `OrderRows`, `order_row`, `ORDER_ROW`, `order-row`, "order row" in a comment and "Order rows" in a string or a doc is reported, with the word to use instead and what it means.
+Lints a codebase for the words its terminology says not to use. Agree once that it is an **order line**, never an *order row*, and every `orderRow`, `OrderRows`, `order_row`, `ORDER_ROW`, `order-row`, and "Order rows" in a string or a doc is reported, with the word to use instead and what it means.
 
 ```
 src/orders/OrderRow.ts:12:14  "OrderRow" → use "order line": One product and its quantity on an order.
@@ -66,6 +66,7 @@ A repo without `package.json` runs it with `npx terminology-lint check`, in CI a
 | `include` | Glob patterns of the files to check. Every file git does not ignore when left out. |
 | `exclude` | Glob patterns of files not to check, such as generated code, migrations, and translation files in another language than the terminology's, whose words are that language's, not the terms'. |
 | `skipBacktickedIn` | Glob patterns of files, such as Markdown docs, in which text between backticks on one line is not checked: a code span quoting a name or an example. |
+| `checkComments` | `true` to check the words in comments as well. Left out or `false`, comments are not checked; see [What is reported](#what-is-reported). |
 
 The `$schema` gives an editor completion and validation. `check` refuses a terminology that contradicts itself: a term twice, or a term that another term avoids.
 
@@ -89,7 +90,8 @@ npx terminology-lint baseline
 ## What is reported
 
 - **Every case style.** Identifiers are split into words at case changes and separators, so an avoided phrase is found in camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and plain prose alike, whatever the letters' case.
-- **Comments, strings and docs.** Every file is read as text, so it works on any language: TypeScript, C#, Python, SQL, Markdown, YAML.
+- **Strings and docs.** Every file is read as text, so it works on any language: TypeScript, C#, Python, SQL, Markdown, YAML.
+- **Not comments, unless asked.** A comment often explains a thing in another system's words, or why the code does *not* do something, so a word the terminology avoids can be right there: a `// TODO` where *todo* is avoided. Comments are left out by their file's syntax: `//` and `/* */` in TypeScript, JavaScript, Rust, C#, Java, Kotlin, Swift, Go, C, C++ and the like; `/* */` in CSS; `#` in Python, Ruby, shell, YAML, TOML and PowerShell, and in a `Dockerfile`, `Makefile`, `.gitignore` or `.editorconfig`; `--` and `/* */` in SQL; `<!-- -->` in HTML, XML and SVG. A `//` or `#` inside a string is part of the string. Markdown, JSON, plain text and any other file is read whole. `"checkComments": true` checks comments too.
 - **Plurals.** The last word of an avoided phrase is found in the plural too: *order rows*, *categories*, *boxes*.
 - **Within a clause.** The words of a phrase separated by `.`, `,`, `;`, `:`, `!`, `?`, or a `/` or `\` of a path, are not a use of it.
 - **Not inside an agreed term.** With "line" avoided elsewhere, "order line" is still fine, while a "line" next to it is reported.
