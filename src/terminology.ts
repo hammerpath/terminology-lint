@@ -4,6 +4,8 @@ export type Files = { in: string[]; notIn: string[] };
 
 export type Avoided = { word: string } & Files;
 
+export type FixedName = { name: string } & Files;
+
 export type Term = {
   term: string;
   meaning: string;
@@ -14,7 +16,7 @@ export type Term = {
 export type Terminology = {
   terms: Term[];
   spellings: Record<string, string>;
-  fixedElsewhere: string[];
+  fixedElsewhere: FixedName[];
   include: string[];
   exclude: string[];
 };
@@ -24,6 +26,7 @@ export class InvalidTerminology extends Error {}
 const terminologyParts = new Set(["$schema", "terms", "spellings", "fixedElsewhere", "include", "exclude"]);
 const termParts = new Set(["term", "meaning", "avoid", "confusedWith"]);
 const avoidedParts = new Set(["word", "in", "notIn"]);
+const fixedNameParts = new Set(["reason", "in", "notIn"]);
 
 export function terminologyFrom(json: unknown): Terminology {
   const object = objectFrom(json, "The terminology");
@@ -108,10 +111,16 @@ function spellingsFrom(json: unknown): Record<string, string> {
   return object as Record<string, string>;
 }
 
-function namesFixedElsewhereFrom(json: unknown): string[] {
-  if (Array.isArray(json) || json === undefined) return textsFrom(json, '"fixedElsewhere"');
-  const reasons = objectFrom(json, '"fixedElsewhere"');
-  const notText = Object.entries(reasons).find(([, reason]) => typeof reason !== "string");
-  if (notText) throw new InvalidTerminology(`The reason "${notText[0]}" is fixed elsewhere is not text.`);
-  return Object.keys(reasons);
+function namesFixedElsewhereFrom(json: unknown): FixedName[] {
+  if (Array.isArray(json) || json === undefined) return textsFrom(json, '"fixedElsewhere"').map((name) => ({ name, in: [], notIn: [] }));
+  return Object.entries(objectFrom(json, '"fixedElsewhere"')).map(([name, fixed]) => fixedNameFrom(name, fixed));
+}
+
+function fixedNameFrom(name: string, json: unknown): FixedName {
+  if (typeof json === "string") return { name, in: [], notIn: [] };
+  const what = `"${name}" in "fixedElsewhere"`;
+  const object = objectFrom(json, what);
+  onlyKnownParts(object, fixedNameParts, what);
+  if (typeof object.reason !== "string") throw new InvalidTerminology(`The reason "${name}" is fixed elsewhere is not text.`);
+  return { name, ...filesFrom(object, what) };
 }

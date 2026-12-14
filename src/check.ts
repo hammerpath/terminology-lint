@@ -81,7 +81,11 @@ function allUsesIn(root: string): FileUse[] {
 }
 
 function terminologyIn(path: string, terminology: Terminology, holds: FilesMatcher): Terminology {
-  return { ...terminology, terms: terminology.terms.map((term) => ({ ...term, avoid: term.avoid.filter((avoided) => holds(avoided, path)) })) };
+  return {
+    ...terminology,
+    terms: terminology.terms.map((term) => ({ ...term, avoid: term.avoid.filter((avoided) => holds(avoided, path)) })),
+    fixedElsewhere: terminology.fixedElsewhere.filter((fixed) => holds(fixed, path)),
+  };
 }
 
 type FilesMatcher = (files: Files, path: string) => boolean;

@@ -64,7 +64,7 @@ function prepare(terminology: Terminology): Prepared {
     literalSpellings: spellingEntries
       .filter(([avoided]) => !singleWord.test(avoided))
       .map(([avoided, preferred]) => ({ pattern: new RegExp(`(?<![\\p{L}\\p{N}])${escaped(avoided)}(?![\\p{L}\\p{N}])`, "giu"), avoided, preferred })),
-    fixedElsewhere: new RegExp(`(?<![\\w$])(?:${terminology.fixedElsewhere.map(escaped).join("|")})(?![\\w$])`, "g"),
+    fixedElsewhere: new RegExp(`(?<![\\w$])(?:${terminology.fixedElsewhere.map(({ name }) => escaped(name)).join("|")})(?![\\w$])`, "g"),
   };
 }
 

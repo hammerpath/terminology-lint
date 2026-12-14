@@ -12,18 +12,18 @@ test("a terminology that names only its terms gets empty defaults for everything
 });
 
 test("a terminology keeps every part it is given", () => {
-  const [term, meaning, avoided, confused] = [randomPhrase(), randomSentence(), randomPhrase(), randomWord()];
+  const [term, meaning, avoided, confused, fixed] = [randomPhrase(), randomSentence(), randomPhrase(), randomWord(), randomWord()];
   const json = {
     $schema: randomWord(),
     terms: [{ term, meaning, avoid: [avoided], confusedWith: [confused] }],
     spellings: { [randomWord()]: randomWord() },
-    fixedElsewhere: [randomWord()],
+    fixedElsewhere: [fixed],
     include: [randomWord()],
     exclude: [randomWord()],
   };
 
   const { $schema: _, ...expected } = json;
-  assert.deepEqual(terminologyFrom(json), { ...expected, terms: [{ term, meaning, avoid: [{ word: avoided, in: [], notIn: [] }], confusedWith: [confused] }] });
+  assert.deepEqual(terminologyFrom(json), { ...expected, terms: [{ term, meaning, avoid: [{ word: avoided, in: [], notIn: [] }], confusedWith: [confused] }], fixedElsewhere: [{ name: fixed, in: [], notIn: [] }] });
 });
 
 const term = (): { term: string; meaning: string } => ({ term: randomPhrase(), meaning: randomSentence() });
@@ -41,6 +41,8 @@ const invalid: Record<string, () => unknown> = {
   "has a spelling whose preferred spelling is not text": () => ({ terms: [], spellings: { [randomWord()]: 1 } }),
   "has a part it does not know": () => ({ terms: [], [randomWord()]: [] }),
   "has a reason a name is fixed elsewhere that is not text": () => ({ terms: [], fixedElsewhere: { [randomWord()]: 1 } }),
+  "has a name fixed elsewhere in some files without a reason": () => ({ terms: [], fixedElsewhere: { [randomWord()]: { in: [randomWord()] } } }),
+  "has a name fixed elsewhere with a part it does not know": () => ({ terms: [], fixedElsewhere: { [randomWord()]: { reason: randomSentence(), [randomWord()]: [] } } }),
   "has a term with a part it does not know": () => ({ terms: [{ ...term(), [randomWord()]: [] }] }),
   "has the same term twice": () => {
     const twice = term();
@@ -70,7 +72,15 @@ test("a terminology may give the reason each name is fixed elsewhere", () => {
 
   const terminology = terminologyFrom({ terms: [], fixedElsewhere: { [name]: reason } });
 
-  assert.deepEqual(terminology.fixedElsewhere, [name]);
+  assert.deepEqual(terminology.fixedElsewhere, [{ name, in: [], notIn: [] }]);
+});
+
+test("a terminology keeps the files a name is fixed elsewhere in and not in", () => {
+  const [name, within, notIn] = [randomWord(), [randomWord()], [randomWord()]];
+
+  const terminology = terminologyFrom({ terms: [], fixedElsewhere: { [name]: { reason: randomSentence(), in: within, notIn } } });
+
+  assert.deepEqual(terminology.fixedElsewhere, [{ name, in: within, notIn }]);
 });
 
 test("a terminology keeps the files a word is avoided in and not in", () => {

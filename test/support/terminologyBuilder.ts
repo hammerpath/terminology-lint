@@ -1,9 +1,9 @@
-import type { Term, Terminology } from "../../src/terminology.ts";
+import type { FixedName, Term, Terminology } from "../../src/terminology.ts";
 
 export class TerminologyBuilder {
   private terms: Term[] = [];
   private spellings: Record<string, string> = {};
-  private fixedElsewhere: string[] = [];
+  private fixedElsewhere: FixedName[] = [];
 
   withTerms(...terms: Term[]): this {
     this.terms = terms;
@@ -16,7 +16,7 @@ export class TerminologyBuilder {
   }
 
   withNamesFixedElsewhere(...names: string[]): this {
-    this.fixedElsewhere = names;
+    this.fixedElsewhere = names.map((name) => ({ name, in: [], notIn: [] }));
     return this;
   }
 

@@ -156,3 +156,34 @@ test("a word avoided except in some files is reported in the others", () => {
 
   assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
 });
+
+test("a name fixed elsewhere only in some files is not reported in those files", () => {
+  const avoided = randomWord();
+  const folder = randomWord();
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { fixedElsewhere: { [avoided]: { reason: randomSentence(), in: [`${folder}/**`] } } }))
+    .withFile(`${folder}/${randomWord()}.ts`, avoided);
+
+  assert.deepEqual(check(repo.root).uses, []);
+});
+
+test("a name fixed elsewhere only in some files is reported in the others", () => {
+  const avoided = randomWord();
+  const path = `${randomWord()}/${randomWord()}.ts`;
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { fixedElsewhere: { [avoided]: { reason: randomSentence(), in: [`${randomWord()}/**`] } } }))
+    .withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});
+
+test("a name fixed elsewhere except in some files is reported in those files", () => {
+  const avoided = randomWord();
+  const folder = randomWord();
+  const path = `${folder}/${randomWord()}.ts`;
+  const repo = new Repo()
+    .withTerminology(terminologyAvoiding(avoided, { fixedElsewhere: { [avoided]: { reason: randomSentence(), notIn: [`${folder}/**`] } } }))
+    .withFile(path, avoided);
+
+  assert.deepEqual(check(repo.root).uses.map((use) => use.path), [path]);
+});

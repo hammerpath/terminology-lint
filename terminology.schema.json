@@ -82,7 +82,7 @@
       "description": "Spellings to avoid, each with the spelling to write instead: { \"catalogue\": \"catalog\" }."
     },
     "fixedElsewhere": {
-      "description": "Exact names another system fixes, such as an external API's field. Never reported. Either a list of names, or each name with the reason it is fixed.",
+      "description": "Exact names another system fixes, such as an external API's field. Never reported. Either a list of names, or each name with the reason it is fixed, or with the reason and the files it is fixed in: { \"post\": { \"reason\": ..., \"in\": [...] } }.",
       "oneOf": [
         {
           "type": "array",
@@ -93,7 +93,29 @@
         {
           "type": "object",
           "additionalProperties": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "in": {
+                    "$ref": "#/definitions/in"
+                  },
+                  "notIn": {
+                    "$ref": "#/definitions/notIn"
+                  }
+                }
+              }
+            ]
           }
         }
       ]
