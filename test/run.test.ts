@@ -161,6 +161,54 @@ test("list shows the files a word is avoided in and not in", () => {
   assert.match(fixture.stdout.text(), new RegExp(`${avoided.word} \\(in ${avoided.in[0]}; not in ${avoided.notIn[0]}\\)`));
 });
 
+test("add --from adds every term in a file in alphabetical order, with the files each word is avoided in", () => {
+  const [first, last] = ["a" + randomPhrase(), "z" + randomPhrase()];
+  const avoided = { word: randomPhrase(), notIn: [randomWord()] };
+  const added = { term: first, meaning: randomSentence(), avoid: [avoided], confusedWith: [randomWord()] };
+  const existing = { term: last, meaning: randomSentence(), avoid: [], confusedWith: [] };
+  const from = `${randomWord()}.json`;
+  const repo = new Repo().withTerminology({ terms: [existing] }).withFile(from, JSON.stringify({ terms: [added] }));
+
+  new CliFixture(repo.root).createSut()(["add", "--from", from]);
+
+  assert.deepEqual(repo.terminology().terms, [added, existing]);
+});
+
+test("add --from gives a term the terminology has the file's meaning and the words it did not yet avoid", () => {
+  const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [randomPhrase()], confusedWith: [randomWord()] };
+  const [meaning, avoided, confused] = [randomSentence(), randomPhrase(), randomWord()];
+  const from = `${randomWord()}.json`;
+  const repo = new Repo()
+    .withTerminology({ terms: [term] })
+    .withFile(from, JSON.stringify({ terms: [{ term: term.term, meaning, avoid: [avoided, ...term.avoid], confusedWith: [confused] }] }));
+
+  new CliFixture(repo.root).createSut()(["add", "--from", from]);
+
+  assert.deepEqual(repo.terminology().terms, [{ ...term, meaning, avoid: [...term.avoid, avoided], confusedWith: [...term.confusedWith, confused] }]);
+});
+
+test("add --from writes none of a file's terms when one would make the terminology contradict itself", () => {
+  const agreed = { term: randomPhrase(), meaning: randomSentence() };
+  const from = `${randomWord()}.json`;
+  const terms = [{ term: randomPhrase(), meaning: randomSentence() }, { term: randomPhrase(), meaning: randomSentence(), avoid: [agreed.term] }];
+  const repo = new Repo().withTerminology({ terms: [agreed] }).withFile(from, JSON.stringify({ terms }));
+
+  const exitCode = new CliFixture(repo.root).createSut()(["add", "--from", from]);
+
+  assert.equal(exitCode, 2);
+  assert.deepEqual(repo.terminology().terms, [agreed]);
+});
+
+test("add --from refuses a term named beside the file", () => {
+  const from = `${randomWord()}.json`;
+  const repo = new Repo().withTerminology({ terms: [] }).withFile(from, JSON.stringify({ terms: [{ term: randomPhrase(), meaning: randomSentence() }] }));
+
+  const exitCode = new CliFixture(repo.root).createSut()(["add", randomPhrase(), "--from", from]);
+
+  assert.equal(exitCode, 2);
+  assert.deepEqual(repo.terminology().terms, []);
+});
+
 test("add keeps a term's meaning when it is given none", () => {
   const term = { term: randomPhrase(), meaning: randomSentence(), avoid: [], confusedWith: [] };
   const repo = new Repo().withTerminology({ terms: [term] });

@@ -18,6 +18,7 @@ Commands:
   list                   Show every term with its meaning, the words it avoids and what it is confused with.
   add <term> [--meaning <text>] [--avoid <word>]... [--confused-with <word>]...
                          Add a term, or give a term the terminology has a new meaning and more words to avoid.
+  add --from <file>      Add every term in a JSON file shaped like terminology.json, as add does one by one.
   init                   Create terminology.json, and add a "lint-terminology" script to package.json.
 `;
 
@@ -81,32 +82,52 @@ function describedAvoided({ word, in: within, notIn }: Avoided): string {
   return files.length === 0 ? word : `${word} (${files.join("; ")})`;
 }
 
+type Addition = { term: string; meaning: string | undefined; avoid: Avoided[]; confusedWith: string[] };
+
 function add(args: string[], root: string): void {
+  const path = join(root, terminologyFile);
+  const json = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  const terms = additionsFrom(args, root).reduce(withAddition, terminologyFrom(json).terms);
+  const updated = { ...json, terms: terms.sort((first, second) => first.term.localeCompare(second.term)).map(termJson) };
+  terminologyFrom(updated);
+  writeFileSync(path, `${JSON.stringify(updated, null, 2)}\n`);
+}
+
+function additionsFrom(args: string[], root: string): Addition[] {
+  if (args.includes("--from")) {
+    const { values } = parseArgs({ args, options: { from: { type: "string" } } });
+    return terminologyFrom(JSON.parse(readFileSync(join(root, values.from ?? ""), "utf8"))).terms;
+  }
   const { positionals, values } = parseArgs({
     args,
     allowPositionals: true,
     options: { meaning: { type: "string" }, avoid: { type: "string", multiple: true }, "confused-with": { type: "string", multiple: true } },
   });
-  const name = positionals.join(" ");
-  const path = join(root, terminologyFile);
-  const json = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-  const { terms } = terminologyFrom(json);
-  const existing = terms.find((term) => sameWords(term.term, name));
-  const meaning = values.meaning ?? existing?.meaning;
-  if (meaning === undefined) throw new Error(`"${name}" is a new term, so it needs a --meaning.`);
-  const term: Term = {
-    term: existing?.term ?? name,
-    meaning,
-    avoid: withNewAvoided(existing?.avoid ?? [], values.avoid ?? []),
-    confusedWith: withNew(existing?.confusedWith ?? [], values["confused-with"] ?? []),
-  };
-  const updated = { ...json, terms: [...terms.filter((other) => other !== existing), term].sort((first, second) => first.term.localeCompare(second.term)).map(termJson) };
-  terminologyFrom(updated);
-  writeFileSync(path, `${JSON.stringify(updated, null, 2)}\n`);
+  return [
+    {
+      term: positionals.join(" "),
+      meaning: values.meaning,
+      avoid: (values.avoid ?? []).map((word) => ({ word, in: [], notIn: [] })),
+      confusedWith: values["confused-with"] ?? [],
+    },
+  ];
 }
 
-function withNewAvoided(avoided: Avoided[], added: string[]): Avoided[] {
-  return added.reduce((all, word) => (all.some((known) => sameWords(known.word, word)) ? all : [...all, { word, in: [], notIn: [] }]), avoided);
+function withAddition(terms: Term[], addition: Addition): Term[] {
+  const existing = terms.find((term) => sameWords(term.term, addition.term));
+  const meaning = addition.meaning ?? existing?.meaning;
+  if (meaning === undefined) throw new Error(`"${addition.term}" is a new term, so it needs a --meaning.`);
+  const term: Term = {
+    term: existing?.term ?? addition.term,
+    meaning,
+    avoid: withNewAvoided(existing?.avoid ?? [], addition.avoid),
+    confusedWith: withNew(existing?.confusedWith ?? [], addition.confusedWith),
+  };
+  return [...terms.filter((other) => other !== existing), term];
+}
+
+function withNewAvoided(avoided: Avoided[], added: Avoided[]): Avoided[] {
+  return added.reduce((all, word) => (all.some((known) => sameWords(known.word, word.word)) ? all : [...all, word]), avoided);
 }
 
 function termJson({ term, meaning, avoid, confusedWith }: Term): object {
