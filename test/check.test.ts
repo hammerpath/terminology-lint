@@ -67,7 +67,7 @@ test("a file the terminology excludes is not checked", () => {
   assert.deepEqual(check(repo.root).uses, []);
 });
 
-for (const lockfile of ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", join(randomWord(), "package-lock.json")]) {
+for (const lockfile of ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", `${randomWord()}.lock`, "go.sum", "packages.lock.json", "Package.resolved", join(randomWord(), "package-lock.json"), join(randomWord(), `${randomWord()}.lock`)]) {
   test(`the lockfile ${lockfile} is not checked`, () => {
     const avoided = randomPhrase();
     const repo = new Repo().withTerminology(terminologyAvoiding(avoided)).withFile(lockfile, avoided);
