@@ -27,7 +27,7 @@
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test 'test/**/*.test.ts'",
+    "test": "tsx --test --test-reporter=dot 'test/**/*.test.ts'",
     "lint-terminology": "tsx src/cli.ts check",
     "prepublishOnly": "npm run typecheck && npm test && npm run lint-terminology && npm run build"
   },
