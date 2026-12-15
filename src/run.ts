@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { type CheckResult, check, readTerminology, terminologyFile, writeBaseline } from "./check.ts";
 import { type Avoided, type Term, sameWords, terminologyFrom } from "./terminology.ts";
@@ -165,7 +165,7 @@ function exactly(positionals: string[], names: [string, string], command: string
 function additionsFrom(args: string[], root: string): Addition[] {
   if (args.includes("--from")) {
     const { values } = parseArgs({ args, options: { from: { type: "string" } } });
-    return terminologyFrom(JSON.parse(readFileSync(join(root, values.from ?? ""), "utf8"))).terms;
+    return terminologyFrom(JSON.parse(readFileSync(resolve(root, values.from ?? ""), "utf8"))).terms;
   }
   const { positionals, values } = parseArgs({
     args,

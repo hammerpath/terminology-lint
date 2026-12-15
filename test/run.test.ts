@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { CliFixture } from "./support/cliFixture.ts";
 import { Repo } from "./support/repo.ts";
 import { randomNumber, randomPhrase, randomSentence, randomWord } from "./support/random.ts";
@@ -172,6 +173,17 @@ test("add --from adds every term in a file in alphabetical order, with the files
   new CliFixture(repo.root).createSut()(["add", "--from", from]);
 
   assert.deepEqual(repo.terminology().terms, [added, existing]);
+});
+
+test("add --from reads a file given by its absolute path outside the repo", () => {
+  const added = { term: randomPhrase(), meaning: randomSentence(), avoid: [], confusedWith: [] };
+  const from = `${randomWord()}.json`;
+  const elsewhere = new Repo().withFile(from, JSON.stringify({ terms: [added] }));
+  const repo = new Repo().withTerminology({ terms: [] });
+
+  new CliFixture(repo.root).createSut()(["add", "--from", join(elsewhere.root, from)]);
+
+  assert.deepEqual(repo.terminology().terms, [added]);
 });
 
 test("add --from gives a term the terminology has the file's meaning and the words it did not yet avoid", () => {

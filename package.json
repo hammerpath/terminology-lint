@@ -1,6 +1,6 @@
 {
   "name": "terminology-lint",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Lints a codebase for words its terminology says not to use: identifiers in every case style, strings and docs, and comments when asked.",
   "type": "module",
   "bin": {
